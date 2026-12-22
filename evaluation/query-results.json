@@ -1,0 +1,478 @@
+{
+  "off": {
+    "correct": 11,
+    "n": 12,
+    "calls": 0,
+    "mean_ms": 820.21,
+    "median_ms": 788.0,
+    "cases": [
+      {
+        "question": "tell me all functional reuqrements",
+        "expected": [
+          "functional"
+        ],
+        "answer": "Functional requirements [brief.txt, p. 1]\n\u2022 Upload files.\n\u2022 Delete files.",
+        "correct": true,
+        "mode": "section",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 80.21
+      },
+      {
+        "question": "List the non-functional requirements.",
+        "expected": [
+          "nonfunctional"
+        ],
+        "answer": "Non-functional requirements [brief.txt, p. 1]\n\u2022 Keep backups.",
+        "correct": true,
+        "mode": "section",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 9.82
+      },
+      {
+        "question": "What is the hotel reimbursement limit?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1724.05
+      },
+      {
+        "question": "How much can I spend per night on accommodation?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 937.58
+      },
+      {
+        "question": "What is the maximum nightly hotel allowance?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1086.28
+      },
+      {
+        "question": "How long can I borrow a laptop?",
+        "expected": [
+          "laptop"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1115.89
+      },
+      {
+        "question": "How soon after my trip do I have to file for reimbursement?",
+        "expected": [
+          "deadline"
+        ],
+        "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1450.09
+      },
+      {
+        "question": "What is the hotel limit and when must I submit travel expense claims?",
+        "expected": [
+          "hotel",
+          "deadline"
+        ],
+        "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]\nThe hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "local-qwen",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1715.32
+      },
+      {
+        "question": "What is the hotel cancellation fee?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 409.81
+      },
+      {
+        "question": "What is the archive scanning discount?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 468.76
+      },
+      {
+        "question": "What is the BCP review period?",
+        "expected": [
+          "period"
+        ],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": false,
+        "mode": "unknown",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 638.43
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 206.22
+      }
+    ]
+  },
+  "weak": {
+    "correct": 12,
+    "n": 12,
+    "calls": 4,
+    "mean_ms": 1370.26,
+    "median_ms": 1468.09,
+    "cases": [
+      {
+        "question": "tell me all functional reuqrements",
+        "expected": [
+          "functional"
+        ],
+        "answer": "Functional requirements [brief.txt, p. 1]\n\u2022 Upload files.\n\u2022 Delete files.",
+        "correct": true,
+        "mode": "section",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 7.41
+      },
+      {
+        "question": "List the non-functional requirements.",
+        "expected": [
+          "nonfunctional"
+        ],
+        "answer": "Non-functional requirements [brief.txt, p. 1]\n\u2022 Keep backups.",
+        "correct": true,
+        "mode": "section",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 9.62
+      },
+      {
+        "question": "What is the hotel reimbursement limit?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1372.79
+      },
+      {
+        "question": "How much can I spend per night on accommodation?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1002.22
+      },
+      {
+        "question": "What is the maximum nightly hotel allowance?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1069.51
+      },
+      {
+        "question": "How long can I borrow a laptop?",
+        "expected": [
+          "laptop"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1043.19
+      },
+      {
+        "question": "How soon after my trip do I have to file for reimbursement?",
+        "expected": [
+          "deadline"
+        ],
+        "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1563.39
+      },
+      {
+        "question": "What is the hotel limit and when must I submit travel expense claims?",
+        "expected": [
+          "hotel",
+          "deadline"
+        ],
+        "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]\nThe hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "local-qwen",
+        "plan": "bypass",
+        "planning_ms": [],
+        "total_ms": 1666.44
+      },
+      {
+        "question": "What is the hotel cancellation fee?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1175.14
+        ],
+        "total_ms": 1630.61
+      },
+      {
+        "question": "What is the archive scanning discount?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1195.68
+        ],
+        "total_ms": 1649.64
+      },
+      {
+        "question": "What is the BCP review period?",
+        "expected": [
+          "period"
+        ],
+        "answer": "The Business Continuity Plan review period is 90 days. [brief.txt, p. 1]",
+        "correct": true,
+        "mode": "local-qwen",
+        "plan": "qwen",
+        "planning_ms": [
+          1394.88
+        ],
+        "total_ms": 3704.99
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1541.61
+        ],
+        "total_ms": 1723.29
+      }
+    ]
+  },
+  "always": {
+    "correct": 12,
+    "n": 12,
+    "calls": 12,
+    "mean_ms": 2254.37,
+    "median_ms": 2226.01,
+    "cases": [
+      {
+        "question": "tell me all functional reuqrements",
+        "expected": [
+          "functional"
+        ],
+        "answer": "Functional requirements [brief.txt, p. 1]\n\u2022 Upload files.\n\u2022 Delete files.",
+        "correct": true,
+        "mode": "section",
+        "plan": "qwen",
+        "planning_ms": [
+          851.06
+        ],
+        "total_ms": 857.45
+      },
+      {
+        "question": "List the non-functional requirements.",
+        "expected": [
+          "nonfunctional"
+        ],
+        "answer": "Non-functional requirements [brief.txt, p. 1]\n\u2022 Keep backups.",
+        "correct": true,
+        "mode": "section",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1057.19
+        ],
+        "total_ms": 1062.47
+      },
+      {
+        "question": "What is the hotel reimbursement limit?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1315.62
+        ],
+        "total_ms": 2623.9
+      },
+      {
+        "question": "How much can I spend per night on accommodation?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1515.93
+        ],
+        "total_ms": 2452.01
+      },
+      {
+        "question": "What is the maximum nightly hotel allowance?",
+        "expected": [
+          "hotel"
+        ],
+        "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1196.6
+        ],
+        "total_ms": 2300.71
+      },
+      {
+        "question": "How long can I borrow a laptop?",
+        "expected": [
+          "laptop"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1266.59
+        ],
+        "total_ms": 2151.31
+      },
+      {
+        "question": "How soon after my trip do I have to file for reimbursement?",
+        "expected": [
+          "deadline"
+        ],
+        "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]",
+        "correct": true,
+        "mode": "extractive-fallback",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1804.43
+        ],
+        "total_ms": 3389.05
+      },
+      {
+        "question": "What is the hotel limit and when must I submit travel expense claims?",
+        "expected": [
+          "hotel",
+          "deadline"
+        ],
+        "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]\nThe hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+        "correct": true,
+        "mode": "local-qwen",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1747.49
+        ],
+        "total_ms": 3745.36
+      },
+      {
+        "question": "What is the hotel cancellation fee?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1127.49
+        ],
+        "total_ms": 1496.75
+      },
+      {
+        "question": "What is the archive scanning discount?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1197.55
+        ],
+        "total_ms": 1766.72
+      },
+      {
+        "question": "What is the BCP review period?",
+        "expected": [
+          "period"
+        ],
+        "answer": "The Business Continuity Plan review period is 90 days. [brief.txt, p. 1]",
+        "correct": true,
+        "mode": "local-qwen",
+        "plan": "qwen",
+        "planning_ms": [
+          1477.92
+        ],
+        "total_ms": 3508.52
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "correct": true,
+        "mode": "unknown",
+        "plan": "qwen-no-expansion",
+        "planning_ms": [
+          1471.1
+        ],
+        "total_ms": 1698.15
+      }
+    ]
+  }
+}

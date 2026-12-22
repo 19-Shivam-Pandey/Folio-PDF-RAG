@@ -1,0 +1,1135 @@
+{
+  "words110": {
+    "chunks": 18,
+    "metrics": {
+      "precision_at_4": 0.2916666666666667,
+      "recall_at_4": 1.0,
+      "mrr_at_4": 1.0,
+      "answer_correctness": 0.8333333333333334,
+      "citation_accuracy": 1.0,
+      "citations": 6,
+      "full_support": 0.8333333333333334,
+      "unknown_accuracy": 1,
+      "false_answers": 0,
+      "fallback_count": 5,
+      "mean_total_ms": 10987.485,
+      "mean_ms": 1404.874,
+      "median_ms": 1303.22
+    },
+    "cases": [
+      {
+        "question": "What's the price of a field permit for each visitor?",
+        "expected": [
+          "permit"
+        ],
+        "answer": "The field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "d16ab8084c784902b5428c8817c2fbf0",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 13
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          13,
+          12,
+          11,
+          16
+        ],
+        "latency_ms": 2421.01,
+        "total_ms": 63678.11,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "How heavy may a carton sent to the archive be?",
+        "expected": [
+          "weight"
+        ],
+        "answer": "The archive carton weight limit is 12 kilograms. [archives.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "59f644ba7ece40e6ac9e3207dc7d430c",
+            "document": "archives.pdf",
+            "page": 1,
+            "chunk_id": 2
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          2,
+          6,
+          3,
+          1
+        ],
+        "latency_ms": 680.87,
+        "total_ms": 3220.82,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What day of the week are approved claims paid?",
+        "expected": [
+          "payment"
+        ],
+        "answer": "Finance pays approved claims by bank transfer every Friday. [expenses.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "1177035f605b43dc9f720de9613fec94",
+            "document": "expenses.pdf",
+            "page": 2,
+            "chunk_id": 10
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          10,
+          9,
+          16,
+          17
+        ],
+        "latency_ms": 1784.44,
+        "total_ms": 8506.4,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "Where do I pick up my visitor badge?",
+        "expected": [
+          "badge"
+        ],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          14,
+          12,
+          16,
+          13
+        ],
+        "latency_ms": 1426.7,
+        "total_ms": 1444.45,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": false,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How far in advance can I book a desk in the reading room?",
+        "expected": [
+          "booking"
+        ],
+        "answer": "The reading room booking window opens 7 days before the session. [archives.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "59f644ba7ece40e6ac9e3207dc7d430c",
+            "document": "archives.pdf",
+            "page": 2,
+            "chunk_id": 5
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          5,
+          6,
+          4,
+          17
+        ],
+        "latency_ms": 1864.85,
+        "total_ms": 10087.57,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What is the standard laptop loan period and what is the field permit fee?",
+        "expected": [
+          "laptop",
+          "permit"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]\nThe field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "6ecafdc318c7421aa570891fe5ca15c9",
+            "document": "equipment.pdf",
+            "page": 1,
+            "chunk_id": 7
+          },
+          {
+            "document_id": "d16ab8084c784902b5428c8817c2fbf0",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 13
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          7,
+          13,
+          8,
+          12,
+          11,
+          17,
+          16
+        ],
+        "latency_ms": 2121.54,
+        "total_ms": 15965.69,
+        "precision": 0.5,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 2,
+        "all_cited": true
+      },
+      {
+        "question": "What is the hotel breakfast allowance?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          18,
+          13,
+          17
+        ],
+        "latency_ms": 743.89,
+        "total_ms": 1628.38,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          2,
+          6,
+          3,
+          1
+        ],
+        "latency_ms": 1084.53,
+        "total_ms": 1153.76,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "What is the penalty for submitting the field report late?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          16,
+          12,
+          13,
+          9
+        ],
+        "latency_ms": 1179.74,
+        "total_ms": 3060.21,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "When are rejected claims paid?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          10,
+          9,
+          3
+        ],
+        "latency_ms": 741.17,
+        "total_ms": 1129.46,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      }
+    ]
+  },
+  "tokens128": {
+    "chunks": 22,
+    "metrics": {
+      "precision_at_4": 0.2916666666666667,
+      "recall_at_4": 1.0,
+      "mrr_at_4": 1.0,
+      "answer_correctness": 0.8333333333333334,
+      "citation_accuracy": 1.0,
+      "citations": 6,
+      "full_support": 0.8333333333333334,
+      "unknown_accuracy": 1,
+      "false_answers": 0,
+      "fallback_count": 5,
+      "mean_total_ms": 5751.409,
+      "mean_ms": 1238.273,
+      "median_ms": 1252.8400000000001
+    },
+    "cases": [
+      {
+        "question": "What's the price of a field permit for each visitor?",
+        "expected": [
+          "permit"
+        ],
+        "answer": "The field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "7223be4419874623b20a0ae5eb154008",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 16
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          16,
+          14,
+          13,
+          20
+        ],
+        "latency_ms": 1636.21,
+        "total_ms": 9463.04,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "How heavy may a carton sent to the archive be?",
+        "expected": [
+          "weight"
+        ],
+        "answer": "The archive carton weight limit is 12 kilograms. [archives.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "5e503c0d245a4e3db5918f7528e3bf18",
+            "document": "archives.pdf",
+            "page": 1,
+            "chunk_id": 2
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          2,
+          8,
+          4,
+          1
+        ],
+        "latency_ms": 1170.4,
+        "total_ms": 8775.57,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What day of the week are approved claims paid?",
+        "expected": [
+          "payment"
+        ],
+        "answer": "Finance pays approved claims by bank transfer every Friday. [expenses.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "fa2028b4819a4b2bb2198be71dcab97a",
+            "document": "expenses.pdf",
+            "page": 2,
+            "chunk_id": 12
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          12,
+          11,
+          20,
+          16
+        ],
+        "latency_ms": 1627.08,
+        "total_ms": 7971.08,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "Where do I pick up my visitor badge?",
+        "expected": [
+          "badge"
+        ],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          17,
+          18,
+          14,
+          15
+        ],
+        "latency_ms": 1721.34,
+        "total_ms": 1727.79,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": false,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How far in advance can I book a desk in the reading room?",
+        "expected": [
+          "booking"
+        ],
+        "answer": "The reading room booking window opens 7 days before the session. [archives.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "5e503c0d245a4e3db5918f7528e3bf18",
+            "document": "archives.pdf",
+            "page": 2,
+            "chunk_id": 6
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          6,
+          7,
+          8,
+          21
+        ],
+        "latency_ms": 1248.18,
+        "total_ms": 9248.68,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What is the standard laptop loan period and what is the field permit fee?",
+        "expected": [
+          "laptop",
+          "permit"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]\nThe field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "0fcc1f7637a6498aafaabb8ec1801076",
+            "document": "equipment.pdf",
+            "page": 1,
+            "chunk_id": 9
+          },
+          {
+            "document_id": "7223be4419874623b20a0ae5eb154008",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 16
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          9,
+          16,
+          10,
+          14,
+          13,
+          21,
+          20
+        ],
+        "latency_ms": 1126.33,
+        "total_ms": 13719.97,
+        "precision": 0.5,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 2,
+        "all_cited": true
+      },
+      {
+        "question": "What is the hotel breakfast allowance?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          22,
+          21
+        ],
+        "latency_ms": 506.11,
+        "total_ms": 1330.66,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          2,
+          8,
+          4,
+          1
+        ],
+        "latency_ms": 1257.5,
+        "total_ms": 1412.07,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "What is the penalty for submitting the field report late?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          20,
+          14,
+          16,
+          13
+        ],
+        "latency_ms": 1568.7,
+        "total_ms": 3112.56,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "When are rejected claims paid?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          12,
+          11,
+          4
+        ],
+        "latency_ms": 520.88,
+        "total_ms": 752.67,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      }
+    ]
+  },
+  "tokens200": {
+    "chunks": 14,
+    "metrics": {
+      "precision_at_4": 0.2916666666666667,
+      "recall_at_4": 1.0,
+      "mrr_at_4": 1.0,
+      "answer_correctness": 0.8333333333333334,
+      "citation_accuracy": 1.0,
+      "citations": 6,
+      "full_support": 0.8333333333333334,
+      "unknown_accuracy": 1,
+      "false_answers": 0,
+      "fallback_count": 5,
+      "mean_total_ms": 5934.502,
+      "mean_ms": 1464.545,
+      "median_ms": 1605.9
+    },
+    "cases": [
+      {
+        "question": "What's the price of a field permit for each visitor?",
+        "expected": [
+          "permit"
+        ],
+        "answer": "The field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "b0f9607c3de343aca297364315dcc462",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 10
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          10,
+          9,
+          12,
+          14
+        ],
+        "latency_ms": 862.8,
+        "total_ms": 5319.53,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "How heavy may a carton sent to the archive be?",
+        "expected": [
+          "weight"
+        ],
+        "answer": "The archive carton weight limit is 12 kilograms. [archives.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "5a7e03bf6dde481198305d118cfa87c4",
+            "document": "archives.pdf",
+            "page": 1,
+            "chunk_id": 1
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          1,
+          2,
+          4,
+          12
+        ],
+        "latency_ms": 2098.71,
+        "total_ms": 10692.51,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What day of the week are approved claims paid?",
+        "expected": [
+          "payment"
+        ],
+        "answer": "Finance pays approved claims by bank transfer every Friday. [expenses.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "4e2aec70d79742eb8bbc08138f8a26fa",
+            "document": "expenses.pdf",
+            "page": 2,
+            "chunk_id": 8
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          8,
+          7,
+          12,
+          13
+        ],
+        "latency_ms": 3315.18,
+        "total_ms": 10474.99,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "Where do I pick up my visitor badge?",
+        "expected": [
+          "badge"
+        ],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          11,
+          10,
+          9,
+          12
+        ],
+        "latency_ms": 2034.52,
+        "total_ms": 2047.07,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": false,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How far in advance can I book a desk in the reading room?",
+        "expected": [
+          "booking"
+        ],
+        "answer": "The reading room booking window opens 7 days before the session. [archives.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "5a7e03bf6dde481198305d118cfa87c4",
+            "document": "archives.pdf",
+            "page": 2,
+            "chunk_id": 3
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          3,
+          4,
+          13,
+          5
+        ],
+        "latency_ms": 2387.31,
+        "total_ms": 13371.1,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What is the standard laptop loan period and what is the field permit fee?",
+        "expected": [
+          "laptop",
+          "permit"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]\nThe field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "a0589719f022414b8d1f251811c9cce4",
+            "document": "equipment.pdf",
+            "page": 1,
+            "chunk_id": 5
+          },
+          {
+            "document_id": "b0f9607c3de343aca297364315dcc462",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 10
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          5,
+          10,
+          6,
+          9,
+          12,
+          13
+        ],
+        "latency_ms": 1777.92,
+        "total_ms": 14313.23,
+        "precision": 0.5,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 2,
+        "all_cited": true
+      },
+      {
+        "question": "What is the hotel breakfast allowance?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          14,
+          13
+        ],
+        "latency_ms": 361.59,
+        "total_ms": 771.61,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          1,
+          4,
+          2,
+          7
+        ],
+        "latency_ms": 1433.88,
+        "total_ms": 1449.38,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "What is the penalty for submitting the field report late?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          12,
+          10,
+          9,
+          7
+        ],
+        "latency_ms": 294.13,
+        "total_ms": 768.26,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "When are rejected claims paid?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          8,
+          7
+        ],
+        "latency_ms": 79.41,
+        "total_ms": 137.34,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      }
+    ]
+  },
+  "tokens240": {
+    "chunks": 14,
+    "metrics": {
+      "precision_at_4": 0.3333333333333333,
+      "recall_at_4": 1.0,
+      "mrr_at_4": 1.0,
+      "answer_correctness": 0.8333333333333334,
+      "citation_accuracy": 1.0,
+      "citations": 6,
+      "full_support": 0.8333333333333334,
+      "unknown_accuracy": 1,
+      "false_answers": 0,
+      "fallback_count": 5,
+      "mean_total_ms": 1608.671,
+      "mean_ms": 445.56899999999996,
+      "median_ms": 377.905
+    },
+    "cases": [
+      {
+        "question": "What's the price of a field permit for each visitor?",
+        "expected": [
+          "permit"
+        ],
+        "answer": "The field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "d93efb206fdb43e0a754c07c19af8deb",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 10
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          10,
+          9,
+          12,
+          14
+        ],
+        "latency_ms": 585.42,
+        "total_ms": 2952.4,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "How heavy may a carton sent to the archive be?",
+        "expected": [
+          "weight"
+        ],
+        "answer": "The archive carton weight limit is 12 kilograms. [archives.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "bbc6ce7d21ec476ea019d37347ffce32",
+            "document": "archives.pdf",
+            "page": 1,
+            "chunk_id": 2
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          2,
+          1,
+          4,
+          10
+        ],
+        "latency_ms": 420.39,
+        "total_ms": 2416.65,
+        "precision": 0.5,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What day of the week are approved claims paid?",
+        "expected": [
+          "payment"
+        ],
+        "answer": "Finance pays approved claims by bank transfer every Friday. [expenses.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "ffb0501f221947eb8a0d5ba104f4b5b5",
+            "document": "expenses.pdf",
+            "page": 2,
+            "chunk_id": 8
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          8,
+          7,
+          10,
+          12
+        ],
+        "latency_ms": 1166.31,
+        "total_ms": 2513.28,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "Where do I pick up my visitor badge?",
+        "expected": [
+          "badge"
+        ],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          11,
+          10,
+          9,
+          12
+        ],
+        "latency_ms": 524.78,
+        "total_ms": 530.63,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": false,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How far in advance can I book a desk in the reading room?",
+        "expected": [
+          "booking"
+        ],
+        "answer": "The reading room booking window opens 7 days before the session. [archives.pdf, p. 2]",
+        "sources": [
+          {
+            "document_id": "bbc6ce7d21ec476ea019d37347ffce32",
+            "document": "archives.pdf",
+            "page": 2,
+            "chunk_id": 3
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          3,
+          4,
+          13,
+          5
+        ],
+        "latency_ms": 724.66,
+        "total_ms": 2964.02,
+        "precision": 0.25,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 1,
+        "all_cited": true
+      },
+      {
+        "question": "What is the standard laptop loan period and what is the field permit fee?",
+        "expected": [
+          "laptop",
+          "permit"
+        ],
+        "answer": "The standard laptop loan period is 21 days. [equipment.pdf, p. 1]\nThe field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+        "sources": [
+          {
+            "document_id": "ac5ca1dd11424cf0a8922f81e95fb83f",
+            "document": "equipment.pdf",
+            "page": 1,
+            "chunk_id": 5
+          },
+          {
+            "document_id": "d93efb206fdb43e0a754c07c19af8deb",
+            "document": "fieldwork.pdf",
+            "page": 1,
+            "chunk_id": 10
+          }
+        ],
+        "mode": "extractive-fallback",
+        "top4": [
+          5,
+          10,
+          6,
+          9,
+          12,
+          13
+        ],
+        "latency_ms": 335.42,
+        "total_ms": 3499.48,
+        "precision": 0.5,
+        "recall": 1.0,
+        "reciprocal_rank": 1.0,
+        "correct": true,
+        "correct_refs": 2,
+        "all_cited": true
+      },
+      {
+        "question": "What is the hotel breakfast allowance?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          14,
+          13
+        ],
+        "latency_ms": 125.38,
+        "total_ms": 253.39,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "How much does an archive carton cost?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          2,
+          4,
+          1,
+          7
+        ],
+        "latency_ms": 277.05,
+        "total_ms": 292.25,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "What is the penalty for submitting the field report late?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          12,
+          10,
+          9,
+          7
+        ],
+        "latency_ms": 238.71,
+        "total_ms": 565.02,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      },
+      {
+        "question": "When are rejected claims paid?",
+        "expected": [],
+        "answer": "I could not find the answer in the supplied documents.",
+        "sources": [],
+        "mode": "unknown",
+        "top4": [
+          8,
+          7
+        ],
+        "latency_ms": 57.57,
+        "total_ms": 99.59,
+        "precision": 0.0,
+        "recall": null,
+        "reciprocal_rank": 0,
+        "correct": true,
+        "correct_refs": 0,
+        "all_cited": false
+      }
+    ]
+  }
+}

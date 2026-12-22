@@ -1,0 +1,55 @@
+[
+  [
+    "What's the price of a field permit for each visitor?",
+    [
+      "permit"
+    ]
+  ],
+  [
+    "How heavy may a carton sent to the archive be?",
+    [
+      "weight"
+    ]
+  ],
+  [
+    "What day of the week are approved claims paid?",
+    [
+      "payment"
+    ]
+  ],
+  [
+    "Where do I pick up my visitor badge?",
+    [
+      "badge"
+    ]
+  ],
+  [
+    "How far in advance can I book a desk in the reading room?",
+    [
+      "booking"
+    ]
+  ],
+  [
+    "What is the standard laptop loan period and what is the field permit fee?",
+    [
+      "laptop",
+      "permit"
+    ]
+  ],
+  [
+    "What is the hotel breakfast allowance?",
+    []
+  ],
+  [
+    "How much does an archive carton cost?",
+    []
+  ],
+  [
+    "What is the penalty for submitting the field report late?",
+    []
+  ],
+  [
+    "When are rejected claims paid?",
+    []
+  ]
+]

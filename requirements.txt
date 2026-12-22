@@ -1,0 +1,5 @@
+-r requirements-core.txt
+fastapi==0.117.1
+uvicorn==0.36.0
+python-multipart==0.0.22
+pytest==8.4.2

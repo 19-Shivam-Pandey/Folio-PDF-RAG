@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231c5441' d='M2 5Q10 4 15 9V30Q9 25 2 26ZM17 9Q22 4 30 5V26Q23 25 17 30Z'/%3E%3C/svg%3E">
+  <title>Folio · PDF workspace</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 32 32">
+    <path fill="currentColor" d="M2 5Q10 4 15 9V30Q9 25 2 26ZM17 9Q22 4 30 5V26Q23 25 17 30Z"/>
+    <path fill="#b76c43" d="M16 6C16 2 20 0 25 0Q20 1 16 6Z"/>
+    <path d="M6 11Q9 11 12 13M6 16Q9 16 12 18M20 13Q23 11 26 11M20 18Q23 16 26 16" fill="none" stroke="#fcfaf5" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+  <symbol id="books" viewBox="0 0 24 24"><path d="M3 4v16M7 4v16M11 7v13M15 5l6 14"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8m-8 4h5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2Q8 5 4 5v6q0 7 8 11 8-4 8-11V5q-4 0-8-3ZM8 12l3 3 5-6"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+</svg>
+<header>
+  <div class="wordmark"><svg aria-hidden="true"><use href="#mark"/></svg>Folio</div>
+  <span class="descriptor">PDF workspace</span>
+  <span id="status" role="status">Connecting</span>
+  <button id="open-library" class="outline" aria-controls="library" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#books"/></svg>Library</button>
+  <button id="reset" class="outline" aria-label="New chat"><svg class="ico" aria-hidden="true"><use href="#plus"/></svg><span>New chat</span></button>
+</header>
+<div class="layout">
+  <div id="shade" hidden></div>
+  <aside id="library" aria-label="Document library">
+    <div class="heading"><h2>Library</h2><button id="hide-library" class="icon-btn" aria-label="Close library"><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button></div>
+    <input id="picker" type="file" accept=".pdf,.txt,.png,.jpg,.jpeg,application/pdf,text/plain,image/png,image/jpeg" multiple hidden>
+    <button id="drop" class="pick">
+      <span class="upload-icon"><svg class="ico" aria-hidden="true"><use href="#upload"/></svg></span>
+      <span><strong>Upload files</strong><span class="drop-hint"> or drop here</span></span>
+      <small>PDF, TXT, PNG or JPEG</small>
+    </button>
+    <div class="heading"><h3>Documents <span id="count">0</span></h3><button id="retry" class="text-btn" hidden>Retry</button></div>
+    <div id="doc-list"></div>
+    <button id="sample-side" class="sample text-btn" hidden><svg class="ico" aria-hidden="true"><use href="#layers"/></svg>Load sample PDFs</button>
+    <p id="privacy"><svg class="ico" aria-hidden="true"><use href="#shield"/></svg><span id="privacy-text">Text is read directly. Images use local OCR.</span></p>
+  </aside>
+  <main>
+    <div class="scroll" id="scroll">
+      <section id="welcome">
+        <svg class="drawing" viewBox="0 0 230 140" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="115" cy="68" r="58" fill="#f4e6d4"/>
+          <circle cx="104" cy="44" r="18" fill="#d48b55"/>
+          <g stroke="#bc7042" stroke-width="1.6"><path d="M40 49v12m-6-6h12M176 22v10m-5-5h10M199 72v8m-4-4h8"/><circle cx="63" cy="26" r="1.5"/><circle cx="190" cy="49" r="1.5"/></g>
+          <g stroke="#275744" stroke-width="2">
+            <path d="M120 105Q122 45 164 13M129 69Q147 55 172 54M139 43Q140 26 137 15"/>
+            <g fill="#49755c"><path d="M152 26Q151 14 166 9Q166 23 152 26ZM139 34Q124 24 132 9Q143 18 139 34ZM141 42Q153 27 169 36Q161 46 141 42ZM147 59Q154 44 179 51Q169 65 147 59ZM129 74Q147 62 162 74Q144 83 129 74ZM127 66Q114 53 125 38Q132 53 127 66Z"/></g>
+            <path d="M105 106Q96 66 68 45M85 64Q84 53 85 47M86 66Q70 62 56 65"/>
+            <path fill="#88a188" d="M79 56Q60 54 58 37Q72 38 79 56ZM86 61Q77 44 86 39Q92 50 86 61ZM80 64Q63 55 49 67Q64 72 80 64ZM98 80Q89 62 102 54Q108 70 98 80Z"/>
+            <path fill="#275744" d="M32 89Q81 82 115 108Q157 81 198 89L205 119Q158 112 121 130H109Q76 114 25 119Z"/>
+            <path fill="#fffdf6" d="M35 84Q77 77 115 102Q156 77 195 84L201 114Q157 110 115 127Q73 110 29 114Z"/>
+            <path fill="#fffdf6" d="M47 75Q85 73 115 100Q143 73 183 75L192 108Q154 105 115 126Q76 105 38 108Z"/>
+            <path d="M115 100v26"/>
+            <path stroke-width="1.2" d="M54 84Q81 84 105 101M52 91Q81 91 105 107M50 99Q71 98 88 106M176 84Q150 84 125 101M178 91Q150 91 125 107M180 99Q159 98 142 106"/>
+          </g>
+          <path d="M154 110l13-2 6 24-8-4-6 6Z" fill="#c27545" stroke="#985630" stroke-width="1.4"/>
+        </svg>
+        <h1>Ask your documents</h1>
+        <p id="intro">Upload a document or image to ask questions and see the pages that support each answer.</p>
+        <div id="actions">
+          <button class="primary pick"><svg class="ico" aria-hidden="true"><use href="#upload"/></svg>Upload files</button>
+          <button class="sample outline"><svg class="ico" aria-hidden="true"><use href="#layers"/></svg>Load sample PDFs</button>
+        </div>
+        <div id="prompts"></div>
+      </section>
+      <section id="chat" role="log" aria-label="Conversation" hidden></section>
+    </div>
+    <footer>
+      <details id="filter-panel">
+        <summary>Search filters</summary>
+        <div class="filters">
+          <label>Document<select id="filter-doc"><option value="">All documents</option></select></label>
+          <label>From page<input type="number" id="filter-start" min="1" placeholder="1"></label>
+          <label>To page<input type="number" id="filter-end" min="1" placeholder="Last"></label>
+          <label>Section<input id="filter-section" maxlength="180" placeholder="Exact heading"></label>
+          <button type="button" class="outline" id="filter-clear">Clear</button>
+        </div>
+      </details>
+      <form id="composer">
+        <textarea id="question" aria-label="Question" rows="1" maxlength="2000" placeholder="Ask about your files…" required></textarea>
+        <button id="submit" class="primary" type="submit" aria-label="Send question" disabled><svg class="ico" aria-hidden="true"><use href="#send"/></svg></button>
+      </form>
+      <div class="hint"><span id="scope">No documents indexed</span><span class="keyboard">Enter to send · Shift + Enter for a new line</span></div>
+    </footer>
+  </main>
+</div>
+<div id="notice" role="status" hidden><span id="notice-text"></span><button class="icon-btn" aria-label="Dismiss" id="dismiss"><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button></div>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="heading"><h2 id="modal-title"></h2><button class="icon-btn" aria-label="Close dialog" id="close-modal"><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button></div>
+  <div id="content"></div>
+</dialog>
+</body>
+</html>

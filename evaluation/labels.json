@@ -1,0 +1,219 @@
+{
+  "facts": {
+    "hotel": [
+      "travel.pdf",
+      2,
+      "The hotel reimbursement limit is USD 180 per night including taxes.",
+      "USD 180 per night including taxes"
+    ],
+    "laptop": [
+      "equipment.pdf",
+      1,
+      "The standard laptop loan period is 21 days.",
+      "21 days"
+    ],
+    "deadline": [
+      "expenses.pdf",
+      1,
+      "Submit travel expense claims within 14 calendar days after returning from a trip.",
+      "14 calendar days after returning from a trip"
+    ],
+    "payment": [
+      "expenses.pdf",
+      2,
+      "Finance pays approved claims by bank transfer every Friday.",
+      "every Friday"
+    ],
+    "flight": [
+      "travel.pdf",
+      1,
+      "International flights require written approval from the finance director before booking.",
+      "finance director"
+    ],
+    "permit": [
+      "fieldwork.pdf",
+      1,
+      "The field permit fee is USD 65 per visitor.",
+      "USD 65 per visitor"
+    ],
+    "application": [
+      "fieldwork.pdf",
+      1,
+      "The field permit application deadline is 10 business days before the visit.",
+      "10 business days before the visit"
+    ],
+    "badge": [
+      "fieldwork.pdf",
+      2,
+      "The visitor badge collection point is the north reception desk.",
+      "north reception desk"
+    ],
+    "report": [
+      "fieldwork.pdf",
+      2,
+      "The field visit report is due within 48 hours after departure.",
+      "48 hours after departure"
+    ],
+    "weight": [
+      "archives.pdf",
+      1,
+      "The archive carton weight limit is 12 kilograms.",
+      "12 kilograms"
+    ],
+    "intake": [
+      "archives.pdf",
+      1,
+      "The archive intake review takes 5 working days.",
+      "5 working days"
+    ],
+    "booking": [
+      "archives.pdf",
+      2,
+      "The reading room booking window opens 7 days before the session.",
+      "7 days before the session"
+    ],
+    "scan": [
+      "archives.pdf",
+      2,
+      "The archive scanning charge is USD 8 per volume.",
+      "USD 8 per volume"
+    ]
+  },
+  "cases": [
+    [
+      "What is the hotel reimbursement limit?",
+      [
+        "hotel"
+      ]
+    ],
+    [
+      "How much can I spend per night on accommodation?",
+      [
+        "hotel"
+      ]
+    ],
+    [
+      "What is the maximum nightly hotel allowance?",
+      [
+        "hotel"
+      ]
+    ],
+    [
+      "How long can I borrow a laptop?",
+      [
+        "laptop"
+      ]
+    ],
+    [
+      "How soon after my trip do I have to file for reimbursement?",
+      [
+        "deadline"
+      ]
+    ],
+    [
+      "When does finance pay approved claims?",
+      [
+        "payment"
+      ]
+    ],
+    [
+      "Who approves international flights?",
+      [
+        "flight"
+      ]
+    ],
+    [
+      "What is the field permit fee?",
+      [
+        "permit"
+      ]
+    ],
+    [
+      "When is the field permit application deadline?",
+      [
+        "application"
+      ]
+    ],
+    [
+      "What is the visitor badge collection point?",
+      [
+        "badge"
+      ]
+    ],
+    [
+      "When is the field visit report due?",
+      [
+        "report"
+      ]
+    ],
+    [
+      "What is the archive carton weight limit?",
+      [
+        "weight"
+      ]
+    ],
+    [
+      "How long does the archive intake review take?",
+      [
+        "intake"
+      ]
+    ],
+    [
+      "When does the reading room booking window open?",
+      [
+        "booking"
+      ]
+    ],
+    [
+      "What is the archive scanning charge?",
+      [
+        "scan"
+      ]
+    ],
+    [
+      "What is the hotel reimbursement limit and when must I submit travel expense claims?",
+      [
+        "hotel",
+        "deadline"
+      ]
+    ],
+    [
+      "What is the field permit fee and what is the archive scanning charge?",
+      [
+        "permit",
+        "scan"
+      ]
+    ],
+    [
+      "How long can I borrow a laptop and how much can I spend per night on accommodation?",
+      [
+        "laptop",
+        "hotel"
+      ]
+    ],
+    [
+      "What is the hotel cancellation fee?",
+      []
+    ],
+    [
+      "What is the dental allowance?",
+      []
+    ],
+    [
+      "What is the meal reimbursement limit?",
+      []
+    ],
+    [
+      "What is the badge replacement fee?",
+      []
+    ],
+    [
+      "What is the archive scanning discount?",
+      []
+    ],
+    [
+      "How much does a lost laptop cost?",
+      []
+    ]
+  ]
+}

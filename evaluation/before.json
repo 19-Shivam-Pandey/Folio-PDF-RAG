@@ -1,0 +1,610 @@
+{
+  "chunks": 18,
+  "metrics": {
+    "precision_at_4": 0.2916666666666667,
+    "recall_at_4": 1.0,
+    "mrr_at_4": 1.0,
+    "answer_correctness": 0.7222222222222222,
+    "citation_accuracy": 1.0,
+    "citations": 15,
+    "full_support": 0.7222222222222222,
+    "unknown_accuracy": 1,
+    "mean_ms": 16.353333333333335,
+    "median_ms": 12.68
+  },
+  "cases": [
+    {
+      "question": "What is the hotel reimbursement limit?",
+      "expected": [
+        "hotel"
+      ],
+      "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "e3a0d1b2285044ee86657cb9c1f042e5",
+          "document": "travel.pdf",
+          "page": 2,
+          "chunk_id": 18
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        18,
+        13,
+        6,
+        9
+      ],
+      "latency_ms": 80.54,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "How much can I spend per night on accommodation?",
+      "expected": [
+        "hotel"
+      ],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        18,
+        13
+      ],
+      "latency_ms": 12.75,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": false,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "What is the maximum nightly hotel allowance?",
+      "expected": [
+        "hotel"
+      ],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        18,
+        13
+      ],
+      "latency_ms": 12.61,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": false,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "How long can I borrow a laptop?",
+      "expected": [
+        "laptop"
+      ],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        7,
+        8
+      ],
+      "latency_ms": 11.86,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": false,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "How soon after my trip do I have to file for reimbursement?",
+      "expected": [
+        "deadline"
+      ],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        9,
+        18,
+        3,
+        10
+      ],
+      "latency_ms": 13.72,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": false,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "When does finance pay approved claims?",
+      "expected": [
+        "payment"
+      ],
+      "answer": "Finance pays approved claims by bank transfer every Friday. [expenses.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "810ae6f799c1493fa090d52e1083e519",
+          "document": "expenses.pdf",
+          "page": 2,
+          "chunk_id": 10
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        10,
+        9,
+        3,
+        7
+      ],
+      "latency_ms": 11.24,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "Who approves international flights?",
+      "expected": [
+        "flight"
+      ],
+      "answer": "International flights require written approval from the finance director before booking. [travel.pdf, p. 1]",
+      "sources": [
+        {
+          "document_id": "e3a0d1b2285044ee86657cb9c1f042e5",
+          "document": "travel.pdf",
+          "page": 1,
+          "chunk_id": 17
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        17
+      ],
+      "latency_ms": 16.94,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "What is the field permit fee?",
+      "expected": [
+        "permit"
+      ],
+      "answer": "The field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]",
+      "sources": [
+        {
+          "document_id": "5aca0446ebe84db887cf328251db36ca",
+          "document": "fieldwork.pdf",
+          "page": 1,
+          "chunk_id": 13
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        13,
+        12
+      ],
+      "latency_ms": 11.45,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "When is the field permit application deadline?",
+      "expected": [
+        "application"
+      ],
+      "answer": "The field permit application deadline is 10 business days before the visit. [fieldwork.pdf, p. 1]",
+      "sources": [
+        {
+          "document_id": "5aca0446ebe84db887cf328251db36ca",
+          "document": "fieldwork.pdf",
+          "page": 1,
+          "chunk_id": 12
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        12,
+        13,
+        16
+      ],
+      "latency_ms": 11.51,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "What is the visitor badge collection point?",
+      "expected": [
+        "badge"
+      ],
+      "answer": "The visitor badge collection point is the north reception desk. [fieldwork.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "5aca0446ebe84db887cf328251db36ca",
+          "document": "fieldwork.pdf",
+          "page": 2,
+          "chunk_id": 14
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        14,
+        13,
+        12,
+        16
+      ],
+      "latency_ms": 11.96,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "When is the field visit report due?",
+      "expected": [
+        "report"
+      ],
+      "answer": "The field visit report is due within 48 hours after departure. [fieldwork.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "5aca0446ebe84db887cf328251db36ca",
+          "document": "fieldwork.pdf",
+          "page": 2,
+          "chunk_id": 16
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        16,
+        12,
+        13,
+        9
+      ],
+      "latency_ms": 11.86,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "What is the archive carton weight limit?",
+      "expected": [
+        "weight"
+      ],
+      "answer": "The archive carton weight limit is 12 kilograms. [archives.pdf, p. 1]",
+      "sources": [
+        {
+          "document_id": "f284c3289e53456fad15f4fa7d3a0029",
+          "document": "archives.pdf",
+          "page": 1,
+          "chunk_id": 2
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        2,
+        6
+      ],
+      "latency_ms": 14.2,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "How long does the archive intake review take?",
+      "expected": [
+        "intake"
+      ],
+      "answer": "The archive intake review takes 5 working days. [archives.pdf, p. 1]",
+      "sources": [
+        {
+          "document_id": "f284c3289e53456fad15f4fa7d3a0029",
+          "document": "archives.pdf",
+          "page": 1,
+          "chunk_id": 3
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        3,
+        6,
+        16,
+        10
+      ],
+      "latency_ms": 11.77,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "When does the reading room booking window open?",
+      "expected": [
+        "booking"
+      ],
+      "answer": "The reading room booking window opens 7 days before the session. [archives.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "f284c3289e53456fad15f4fa7d3a0029",
+          "document": "archives.pdf",
+          "page": 2,
+          "chunk_id": 5
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        5,
+        16,
+        17,
+        6
+      ],
+      "latency_ms": 12.42,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "What is the archive scanning charge?",
+      "expected": [
+        "scan"
+      ],
+      "answer": "The archive scanning charge is USD 8 per volume. [archives.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "f284c3289e53456fad15f4fa7d3a0029",
+          "document": "archives.pdf",
+          "page": 2,
+          "chunk_id": 6
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        6,
+        3,
+        8,
+        1
+      ],
+      "latency_ms": 14.46,
+      "precision": 0.25,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 1,
+      "all_cited": true
+    },
+    {
+      "question": "What is the hotel reimbursement limit and when must I submit travel expense claims?",
+      "expected": [
+        "hotel",
+        "deadline"
+      ],
+      "answer": "Submit travel expense claims within 14 calendar days after returning from a trip. [expenses.pdf, p. 1]\nThe hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "810ae6f799c1493fa090d52e1083e519",
+          "document": "expenses.pdf",
+          "page": 1,
+          "chunk_id": 9
+        },
+        {
+          "document_id": "e3a0d1b2285044ee86657cb9c1f042e5",
+          "document": "travel.pdf",
+          "page": 2,
+          "chunk_id": 18
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        18,
+        9,
+        13,
+        10
+      ],
+      "latency_ms": 17.14,
+      "precision": 0.5,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 2,
+      "all_cited": true
+    },
+    {
+      "question": "What is the field permit fee and what is the archive scanning charge?",
+      "expected": [
+        "permit",
+        "scan"
+      ],
+      "answer": "The field permit fee is USD 65 per visitor. [fieldwork.pdf, p. 1]\nThe archive scanning charge is USD 8 per volume. [archives.pdf, p. 2]",
+      "sources": [
+        {
+          "document_id": "5aca0446ebe84db887cf328251db36ca",
+          "document": "fieldwork.pdf",
+          "page": 1,
+          "chunk_id": 13
+        },
+        {
+          "document_id": "f284c3289e53456fad15f4fa7d3a0029",
+          "document": "archives.pdf",
+          "page": 2,
+          "chunk_id": 6
+        }
+      ],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        13,
+        6,
+        12,
+        1
+      ],
+      "latency_ms": 19.23,
+      "precision": 0.5,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "correct_refs": 2,
+      "all_cited": true
+    },
+    {
+      "question": "How long can I borrow a laptop and how much can I spend per night on accommodation?",
+      "expected": [
+        "laptop",
+        "hotel"
+      ],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        7,
+        18
+      ],
+      "latency_ms": 14.34,
+      "precision": 0.5,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "correct": false,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "What is the hotel cancellation fee?",
+      "expected": [],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        18,
+        13,
+        16,
+        17
+      ],
+      "latency_ms": 11.11,
+      "precision": 0.0,
+      "recall": null,
+      "reciprocal_rank": 0,
+      "correct": true,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "What is the dental allowance?",
+      "expected": [],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [],
+      "latency_ms": 11.63,
+      "precision": 0.0,
+      "recall": null,
+      "reciprocal_rank": 0,
+      "correct": true,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "What is the meal reimbursement limit?",
+      "expected": [],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        18
+      ],
+      "latency_ms": 11.52,
+      "precision": 0.0,
+      "recall": null,
+      "reciprocal_rank": 0,
+      "correct": true,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "What is the badge replacement fee?",
+      "expected": [],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        13
+      ],
+      "latency_ms": 13.52,
+      "precision": 0.0,
+      "recall": null,
+      "reciprocal_rank": 0,
+      "correct": true,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "What is the archive scanning discount?",
+      "expected": [],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        6,
+        3,
+        1,
+        8
+      ],
+      "latency_ms": 21.49,
+      "precision": 0.0,
+      "recall": null,
+      "reciprocal_rank": 0,
+      "correct": true,
+      "correct_refs": 0,
+      "all_cited": false
+    },
+    {
+      "question": "How much does a lost laptop cost?",
+      "expected": [],
+      "answer": "I could not find the answer in the supplied documents.",
+      "sources": [],
+      "mode": "local-selector-or-fallback",
+      "top4": [
+        7,
+        8
+      ],
+      "latency_ms": 13.21,
+      "precision": 0.0,
+      "recall": null,
+      "reciprocal_rank": 0,
+      "correct": true,
+      "correct_refs": 0,
+      "all_cited": false
+    }
+  ]
+}

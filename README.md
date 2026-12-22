@@ -1,0 +1,198 @@
+﻿# Folio | PDF question answering
+
+Upload PDFs, UTF-8 TXT files or PNG/JPEG images, ask about one or several policies and click a citation to inspect the exact indexed passage. FastAPI serves the web interface and the API. SQLite holds the library across restarts. The default mode extracts sentences. **Select local Qwen for the offline LLM demonstration.**
+
+Follow the [Python walkthrough](docs/python-walkthrough.md) to run a two-document example, inspect retrieval scores and trace every class and function to its source lines.
+
+## Run on this Windows workstation
+
+Use Python 3.11 in the project root. The local weights are separate from the ZIP. The installed Python environment and cached MiniLM model were used during validation.
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\The Boys\OneDrive\Documents\Skydive\PDF-RAG'
+python -m app --db rag-token-v1.sqlite3 --port 8000
+```
+
+Open [Folio on loopback](http://127.0.0.1:8000/), select **Load sample PDFs**, then try the combined hotel and expense question. Click a source to inspect its page. Delete travel.pdf and repeat the question. The answer should mark the first part unknown and still cite the filing deadline. Use Ctrl+C to stop. Add `--port 8001` for a different port.
+
+For the LLM demo on this workstation, run `python -m app --qwen "$HOME\Downloads\RattleGraph\local-llm\qwen.gguf"` or configure local mode below. Neither local mode needs an account. The CLI starts loading MiniLM in the background, then Qwen if enabled. Early uploads and ordinary questions can still wait a minute or more on a cold CPU. Exact bullet-list headings can be read from an existing index immediately. Qwen only selects evidence, and some requests fall back to the English extractive algorithm. The mode indicator reports the configured mode, not whether a specific selection passed validation.
+
+### Asking questions
+
+Questions can use ordinary wording such as ?Show me the emergency procedures? or ?What are the emergency procedures?? If a PDF contains a matching bulleted section, Folio quotes the list and cites each matching page. It can correct small spelling mistakes using words from the uploaded documents. Ambiguous spellings, unusual page layouts and paraphrases can still produce a miss. Ask a narrower question or inspect the indexed text from the document list. A greeting returns usage help.
+
+The library is shared across questions. Check the document name on each citation. Exact list lookups skip model inference. Other queries still use embeddings and may invoke the configured model. Background loading moves cold-start work earlier. CPU time still depends on the computer and document size.
+
+### Setup on a different machine
+
+1. Use Python 3.11 and an isolated environment. The direct dependencies are in [requirements.txt](requirements.txt) and [requirements-core.txt](requirements-core.txt). In an environment authorized for package installation, the usual commands are `python -m venv .venv` and `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` (PyPI). Use that interpreter for subsequent commands. For offline setup use an approved local wheelhouse and pip's `--no-index --find-links` options.
+2. Supply an existing Hugging Face cache or a local Sentence Transformers snapshot of `sentence-transformers/all-MiniLM-L6-v2`, including its tokenizer, pooling module and weights. Use `RAG_EMBED_MODEL` to point to a local directory. There is no automatic model download.
+3. Optional LLM mode uses the exact Qwen2.5-0.5B-Instruct GGUF v3 file tested here. The adapter reads weights and the embedded vocabulary as data through NumPy, PyTorch and Transformers. It runs no model-supplied code. Tested with torch 2.11.0, transformers 5.2.0, tokenizers 0.22.2 and huggingface-hub 1.5.0. Allow about 2.5 GB for float32 parameters plus working memory. The checkpoint SHA-256 is `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`. This identifies the compatible file. Its original distribution source was not independently verified. Other GGUF conversions are unsupported. The local CLI rejects mismatched weights. A missing or failed optional generator in the service falls back to extraction.
+
+**Local prerequisites.** The embedding model directory must include its tokenizer JSON and model limits. SQLite must support FTS5. For the semantic tests and full paraphrase handling, the cached reranker described below is also required. No runtime package or model downloads are performed.
+
+## Token chunks and existing libraries
+
+The default is 200 content tokens with a target overlap of 30 (15%). The cached MiniLM tokenizer counts WordPieces. The model accepts 256 positions including two special tokens. The starting size leaves room for boundaries and stays below truncation. For each page the splitter recursively looks for a useful heading, paragraph, sentence, word and finally token boundary, in that order. Overlap can shrink to avoid a broken word or sentence. Each stored passage keeps the original PDF text slice.
+
+The server checks chunk size, overlap, retrieval depth and similarity at startup. The chunks endpoint retains `text`, `page` and `chunk_id` and adds `document_id`, `filename`, `page_number`, zero-based document-wide `chunk_index`, `token_count` and optional `section_heading`. Heading detection relies on extracted text and can miss layout-only cues.
+
+**Upgrade safely.** A database containing legacy passages, a different embedding model or different chunk settings returns 409 `reindex_required` on search and insertion. Listing, preview and deletion remain available. Legacy metadata can be null. Stop the old process and preserve the database. Start a fresh library with `python -m app --db rag-token-v1.sqlite3`, upload the original PDFs again, compare document counts and check citations. Set `RAG_DB_PATH` to that file for subsequent starts or keep using the flag. Existing chunks cannot reliably reconstruct the original PDF. No old rows are automatically deleted or rewritten.
+
+## Search and reranking
+
+Ordinary questions use hybrid retrieval by default. MiniLM finds semantic matches. SQLite FTS5 finds keyword matches with BM25. Reciprocal rank fusion combines those lists. A local cross-encoder reads the original question together with each shortlisted passage and ranks the passages again. Exact bulleted section requests still use direct heading lookup. The app preserves physical page and chunk IDs.
+
+Use a Python SQLite build with FTS5. For neural reranking, supply a cached `cross-encoder/ms-marco-MiniLM-L-6-v2` snapshot with tokenizer, config and safetensors weights. A missing or incompatible snapshot leaves fusion active and logs a warning. The app does not fetch models. Changing retrieval mode or the reranker requires a restart. The first startup backfills keyword search from existing passages without uploading PDFs again.
+
+To compare modes, keep the same files and questions. Use `RAG_RETRIEVAL=dense` for cosine search alone, `RAG_RETRIEVAL=hybrid` and `RAG_RERANK_MODEL=off` for fusion alone, or the defaults for all stages. Run the tests on the same CPU after warming the models. Check that the quote answers the question as well as matching the page.
+
+## Automatic text and image routing
+
+Use **Upload files** for all formats. Plain text and readable PDF content go directly to the existing splitter and search pipeline. A TXT file or standalone image has one logical page. Scanned pages keep their physical PDF page numbers. On mixed pages Folio also checks substantial embedded images and drops readings already present as native text. Tiny decorations usually skip OCR.
+
+Folio reads a scan twice at different resolutions. Matching text containing at least three words is eligible for search. Ambiguous fragments remain visible only in preview. Answers using a recognized passage show **OCR** in the browser and carry the `X-Source-Text: ocr` header. Two matching readings can still be wrong. The same engine is used twice. Table and chart relationships require manual verification.
+
+## Search scope and repeated questions
+
+Expand **Search filters** above the input. Select a document by filename and ID, a physical page interval or an exact indexed heading. The API accepts an optional nested `filters` object with `document_id`, `filename`, `page_from`, `page_to` and `section_heading`. For example, try `Search only travel.pdf, pages 2-4. What is the hotel reimbursement limit?` Duplicate names require selecting a document ID. A missing file or excluded page returns no evidence. Reset filters explicitly after deleting a selected document.
+
+**The default cache works offline.** Repeat the exact question within a chat. A cached reply skips text loading, MiniLM, keyword search, reranking and generation. The original mode remains in `X-Answer-Mode` and a separate `X-Cache` header reports `memory-hit`, `redis-hit`, `miss`, `bypass` or `invalidated`. New chats get new IDs. API clients must return the issued ID. An absent ID creates a fresh session. Follow-ups such as "What about its disadvantages?" use one recent, unambiguous subject and search the documents again. No semantic cache is enabled.
+
+### Optional query understanding
+
+Set `RAG_QUERY_MODE` before restarting Folio.
+
+| Value | When Qwen helps plan the search |
+|---|---|
+| `off` | Deterministic parsing and spelling only. Default outside the local provider when unset. |
+| `weak` | Once after local retrieval and validation find insufficient evidence. Default for local Qwen. |
+| `always` | Before retrieval for each uncached question with documents in scope. |
+
+The planner uses `RAG_LOCAL_MODEL` if set, otherwise the local provider's `RAG_LLM_MODEL`. It never uses a hosted endpoint. Use the supported checkpoint below. Missing or invalid output leaves the original search available. Exact-answer hits skip planning. Plan caching is separate, in RAM, with the same TTL, session, library and filter scope. Each query keeps its original wording during reranking. Generated text can suggest additional searches but never authorizes a claim.
+
+Run the comparison on the bundled fictional policies with an unused output path.
+
+```powershell
+python -m evaluation.query_modes --qwen "$HOME\Downloads\RattleGraph\local-llm\qwen.gguf" --output my-query-benchmark.json
+```
+
+See the [comparison and limitations](docs/evaluation.md) and [implementation notes](docs/architecture.md).
+
+### Optional Redis
+
+Use only a trusted, isolated, nonpersistent Redis instance on 127.0.0.1. Once approved and running, set `RAG_CACHE=redis`, `RAG_REDIS_PORT=6379` and `RAG_CACHE_TTL=300` in your own environment, then restart Folio. Try two identical questions with one conversation ID and inspect the second response header. The adapter speaks RESP2 using Python sockets. It requires no additional Python package. Redis receives exact answer text, file and citation metadata, and keyed records with opaque identifiers. Use fictional material for testing. Do not enable this on a shared computer or a Redis service with replication or persistence. It has no Redis authentication, TLS or cross-worker cache sharing. Memory mirrors successful entries and covers outages. A memory hit does not demonstrate a Redis hit. Set `RAG_CACHE=off` to bypass answer caching. See [QA](docs/QA.md) for what was exercised.
+
+### Optional processing
+
+- `RAG_CONTEXT=true` adds filename and heading context to the neural reranker, then allows a bounded same-page search of neighboring chunks if direct evidence is weak. It leaves stored embeddings unchanged.
+- `RAG_OCR=auto` is the default. Windows uses the locally installed OCR language engine for scanned pages and PNG/JPEG uploads. `off` disables new OCR work. `windows` explicitly requests Windows OCR. Windows dependencies include Pillow 12.3.0 and PyMuPDF 1.28.2. The OCR path accepts files up to 12 MiB, at most ten rendered PDF pages or one image up to 12 megapixels. The OCR engine supplies word boxes without a confidence score. Review amounts and names against the original. Older preview-only uploads require re-uploading to run both readings.
+- Hosted providers require separate authorization for the endpoint and document excerpts. `RAG_TIMEOUT_SECONDS` defaults to 45. `RAG_HOSTED_FALLBACK=error` preserves explicit 502 errors. Select `local` with `RAG_LOCAL_MODEL` pointing to the verified GGUF to try Qwen then extraction on failure, or `extractive` to use only verified sentences. A valid empty selection stays unknown.
+
+## Configuration
+
+Use [the template](.env.example) to create a project-root `.env` if one does not already exist. In PowerShell run `if (!(Test-Path .env)) { Copy-Item .env.example .env }`. Edit it, stop the current server and restart with `python -m app`. Existing process variables override the file. The CLI flags `--db` and `--qwen` take precedence. A change to the answering model does not require PDF re-upload.
+
+- For the fastest local answers select `RAG_PROVIDER=offline`. For the supported offline LLM select `RAG_PROVIDER=local` and set `RAG_LLM_MODEL` to its absolute GGUF path. On Windows use single quotes or forward slashes in the file.
+- For NVIDIA or Groq set `RAG_PROVIDER=nvidia` or `RAG_PROVIDER=groq`, fill in `RAG_LLM_MODEL` and `RAG_API_KEY`, and leave `RAG_API_BASE` empty.
+- For another OpenAI-compatible Chat Completions endpoint use the following format. Replace the example address and model. Supply the key if required. The client posts to the full URL or appends `/chat/completions` to a base URL. It expects a chat response whose message contains JSON passage IDs. APIs with different request or response formats need a separate adapter.
+
+```dotenv
+RAG_PROVIDER=compatible
+RAG_API_BASE=https://example.invalid/v1
+RAG_LLM_MODEL=your-model-id
+RAG_API_KEY=
+```
+
+**Keep keys private.** The ZIP and Git exclude `.env`. This directory may sync through OneDrive, so prefer a process variable for real keys. The application does not substitute shell variables inside `.env`. Only use a trusted endpoint approved for the document contents. Hosted requests send the question and retrieved excerpts.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| RAG_DB_PATH | rag.sqlite3 | Relative to the application root or absolute. Override with `--db`. Parent directory must exist. |
+| RAG_EMBED_MODEL | sentence-transformers/all-MiniLM-L6-v2 | Cached ID or local directory. Use a fresh database and re-ingest when changing embeddings. |
+| RAG_CHUNK_SIZE | 200 | Content tokens, at most 254 for the default encoder |
+| RAG_CHUNK_OVERLAP | 30 | Target shared tokens from zero to one less than the size |
+| RAG_RETRIEVAL | hybrid | hybrid or dense |
+| RAG_RERANK_MODEL | cross-encoder/ms-marco-MiniLM-L-6-v2 | Cached ID, local directory or off |
+| RAG_TOP_K | 4 | Maximum final evidence chunks, 1â€“12 |
+| RAG_MIN_SCORE | 0.28 | Minimum cosine similarity for vector candidates only, 0â€“1 |
+| RAG_PROVIDER | offline | offline, local, nvidia, groq or compatible |
+| RAG_LLM_MODEL | provider dependent | Absolute GGUF path for local mode, hosted model name otherwise. `--qwen` overrides the provider and path for that run. |
+| RAG_API_BASE | unset | For compatible mode only. HTTPS or plain HTTP on loopback. |
+| RAG_API_KEY | unset | Bearer key for the selected API. Leave blank for a keyless compatible endpoint. |
+| RAG_ANSWER_STYLE | extractive | extractive quotes or generative cited free-text (hosted providers only) |
+| RAG_MAX_PAGES | 0 | Maximum pages per PDF. Zero disables this limit. |
+| RAG_MAX_CHARS | 0 | Maximum extracted characters per PDF. Zero disables this limit. |
+| RAG_MAX_FILE_MB | 0 | Maximum upload size in MiB. Zero disables this limit. |
+| RAG_PRELOAD | true | Set false for lazy CLI loading on memory-constrained machines. |
+| NVIDIA_API_KEY, GROQ_API_KEY | unset | Only for the respective opt-in hosted adapter |
+
+NVIDIA defaults to the proposed `nvidia/nemotron-3.5-lightning-30b-a3b`. Groq requires an explicit model. Both require provider access, can incur charges and send questions and retrieved text off the machine. Neither hosted service nor its current model availability has been live-tested. Keep real credentials outside the repository. The alternative multilingual BGE-M3 model was not evaluated.
+
+**Privacy.** Use fictional or approved documents. Keep the server on loopback. There is no authentication. The default database sits alongside the code, so OneDrive may synchronize indexed text and embeddings. Choose a non-synced location via `--db` where appropriate. The server retains indexed content, temporary exact answers and one short subject per active scope. It discards the original uploaded file. Deleting a record removes its active chunks and vectors, not backups or copies downloaded separately.
+
+## How answers are grounded
+
+The response body is unchanged. Check the HTTP `X-Answer-Mode` header or the label above the answer. `section` and `help` bypass generation. `extractive` uses directly matched sentences. `semantic-extractive` uses the sentence reranker for paraphrases. `local-qwen` means Qwen selected verified evidence. `extractive-fallback` means its selection was rejected or bypassed. `provider-error-fallback` means local inference failed but verified evidence was available. Hosted selections report the provider name and provider errors return 502. `generated` means a hosted model wrote a free-text answer citing passage numbers (`RAG_ANSWER_STYLE=generative`); only cited or deterministically verified passages become sources, uncited output is rejected, and an abstention returns `unknown`. `unknown` returns the no-answer sentence with empty sources.
+
+The model selects evidence IDs. The server quotes the stored sentences and validates document IDs, chunk IDs, filenames and pages. This limits invented wording. It cannot prove relevance or detect every misleading instruction or conflicting policy. Semantic support uses local cross-encoder scores and conservative checks for answer type, margin and missing modifiers. Without the cached reranker, lexical grounding still works but paraphrase coverage is reduced. Do not send sensitive documents to a hosted provider.
+
+## API examples
+
+Run these against a running local instance from the project root in PowerShell. The upload field is `file`. Each request takes one PDF.
+
+```powershell
+$base = 'http://127.0.0.1:8000'
+$doc = curl.exe -s -F "file=@samples/travel.pdf;type=application/pdf" "$base/documents" | ConvertFrom-Json
+Invoke-RestMethod "$base/documents"
+$body = @{question='What is the hotel reimbursement limit?'; conversation_id='demo'} | ConvertTo-Json
+Invoke-RestMethod "$base/chat" -Method Post -ContentType 'application/json' -Body $body
+Invoke-RestMethod "$base/documents/$($doc.document_id)/chunks"
+Invoke-RestMethod "$base/documents/$($doc.document_id)" -Method Delete
+```
+
+Example upload (201) and chat (200), with illustrative IDs.
+
+```json
+{"document_id":"b12451f81b144dada0696cf911155f87","filename":"travel.pdf","pages":2,"chunks":2,"status":"indexed"}
+```
+
+```json
+{
+  "answer": "The hotel reimbursement limit is USD 180 per night including taxes. [travel.pdf, p. 2]",
+  "sources": [{"document":"travel.pdf","document_id":"b12451f81b144dada0696cf911155f87","page":2,"chunk_id":2}],
+  "conversation_id":"demo"
+}
+```
+
+An unsupported question returns HTTP 200.
+
+```json
+{"answer":"I could not find the answer in the supplied documents.","sources":[],"conversation_id":"demo"}
+```
+
+GET /documents returns an array. GET /documents/{id}/chunks returns items with chunk_id, page and text plus a total. DELETE /documents/{id} returns 204 or 404. POST /ask aliases /chat. Return the same conversation ID to reuse the exact-answer cache and resolve simple follow-ups. GET /health returns the configured provider and service status, not an inference guarantee. The schema is at /openapi.json. The interactive API documentation is disabled to avoid external scripts.
+
+Errors include `code` and `detail`. Invalid, blank and encrypted PDFs return 400. Image-only PDFs require the Windows OCR runtime. There is no application cap on document count, file size, pages or extracted characters by default. The browser uploads selected PDFs one at a time. If you enable a size cap, larger uploads return 413. Set nonnegative integers in the project .env and restart the server to apply changes. Large PDFs take more time and memory to parse and index. Blank or oversized questions (over 2,000 characters) return 422. Index and embedding failures return 503. Invalid hosted provider responses return 502.
+
+## Evaluation
+
+See the [measured comparison](docs/evaluation.md) for all four chunk configurations and the earlier application. Run from the project root using an unused output path. The default benchmark is extractive. To reproduce the local Qwen run use
+
+```powershell
+python -m evaluation.run --qwen "$HOME\Downloads\RattleGraph\local-llm\qwen.gguf" --output my-evaluation.json
+```
+
+The evaluator reads five fictional sample PDFs and [fixed labels](evaluation/labels.json). It indexes them into temporary SQLite databases. It requires the cached reranker. See [development records](evaluation/development.json) and [the separate question set](evaluation/heldout-after.json). Add `--heldout` for the ten-question comparison. At 200/30, development accuracy was 24/24 and the new set improved from 8/10 to 9/10. The badge pickup paraphrase still receives an unknown answer. Neither set establishes production quality.
+
+## Validation
+
+Run `python -m pytest -q` from the root. Set `RAG_TEST_RERANK=1` to require the local cross-encoder test. Set `RAG_TEST_OCR=1` on a Windows machine with the optional OCR runtime and packages to exercise real scan processing. The normal suite uses real cached MiniLM and skips the optional Qwen case unless `QWEN_TEST_FILE` points to the matching checkpoint. To run the complete local suite in one child process without changing system configuration, use
+
+```powershell
+python -c "import os, pathlib, pytest; os.environ['RAG_TEST_RERANK']='1'; os.environ['QWEN_TEST_FILE']=str(pathlib.Path.home()/'Downloads/RattleGraph/local-llm/qwen.gguf'); raise SystemExit(pytest.main(['-q','-s']))"
+```
+
+For parser, API error and storage checks set `RAG_RERANK_MODEL=off` and use `python -m pytest -q tests/test_regression.py`. Test databases are temporary. See [QA results](docs/QA.md), [architecture and design](docs/architecture.md) and [sample questions](samples/questions.md).
+
+See the [file change list](docs/changes.md) for the contents of this update.
