@@ -4,7 +4,7 @@
 
 The answer needs two independent facts. [Travel](../samples/travel.pdf) gives the limit on page 2. [Expenses](../samples/expenses.pdf) gives the deadline on page 1. Follow the question through the application, then remove one source and see why the whole answer changes.
 
-This guide follows the code in the submitted release. Sections 1–2 are a runnable lesson. Sections 3–6 map every named Python class, function and method to its source lines. Section 7 connects the frontend, sample data and packaging. For installation and configuration, use the [README](../README.md).
+Sections 1 and 2 trace a two-document answer. Section 7 covers the browser. Sections 3 through 6, 9 and 10 link definitions to their source files. Start with the [README](../README.md) for setup or try the [cross-chat example](conversation-memory.md) for a second runnable lesson.
 
 ## 1. Run a two-document experiment
 
@@ -70,6 +70,12 @@ Submit travel expense claims within 14 calendar days after returning from a trip
 
 ## 2. Trace the request
 
+### How a question gets its context
+
+`RagService.ask` resolves the filters before loading history. With a private `memory_id`, `ConversationStore.history` reads the matching scope from SQLite. Without one, `AnswerCache.recent` looks up a short window by session. `active_turns` prefers the selected thread. A new thread starts with recent context, and reopening an older one excludes unrelated conversations that began later.
+
+`interpret` can answer a recall request directly or turn "What are its risks?" into a question that names the prior subject. Only the resolved question enters routing and the exact answer cache. The user sees the original wording in **Recent chats**. After checking that the library version and cited rows still match, the service saves the turn. See [the memory guide](conversation-memory.md) for retention, privacy and API calls.
+
 ### Query planning
 
 After the exact cache check, `RagService._uncached` obtains permitted pages and the tokenizer's spelling guard. In `always` mode `_planned` builds a query plan before searching. In `weak` mode it reuses earlier rankings and only embeds pending searches after evidence gates fail. For a known list, the page-local heading matcher can return the section directly. `QueryPlan` is a frozen Python dataclass. Its corrected text, intent, expansion candidates, subquestions, protected terms and optional glossary expansion are internal. No generated text enters a source quotation. Follow [the query comparison](../evaluation/query_modes.py) to see how to isolate planning latency from end-to-end time.
@@ -82,9 +88,9 @@ The tables below include request filters, the Redis transport, optional scan ext
 
 ### From bytes to vectors
 
-1. The browser posts the PDF in the multipart field `file`. FastAPI supplies an `UploadFile`. The route reads a bounded amount of data and hands it to `RagService.ingest`.
-2. The extractor returns a filename, the physical page count and a sequence of `(page, text)` pairs. In this run, each of the four pages fits in a single chunk. Longer pages may produce multiple chunks.
-3. MiniLM creates a 384-dimensional vector per chunk. For each two-page file the encoder returns a matrix with shape `(2, 384)`. One stored float32 vector occupies 384 × 4 = 1,536 bytes. SQLite inserts the document, passages and vectors in a single transaction.
+1. The browser posts the PDF in the multipart field `file`. FastAPI supplies an `UploadFile`. The route applies any configured file size limit and hands it to `RagService.ingest`.
+2. The extractor returns a filename, page count and `(page, text)` pairs. `page_parents` groups content within sections. Recursive splitting creates smaller child passages with source offsets for search. Each sample page fits in a single child.
+3. MiniLM creates a 384-dimensional vector per chunk. For each two-page file the encoder returns a matrix with shape `(2, 384)`. One stored float32 vector occupies 384 × 4 = 1,536 bytes. SQLite inserts the document, parents, child passages and vectors in a single transaction.
 4. The question takes the same path through MiniLM. `encode([question])[0]` selects the one vector from a one-row matrix. Each vector is normalized to length one, so `vector @ query` gives cosine similarity. Higher scores mean closer matches. A score is not a probability that the text answers the question.
 
 ### What actually ranked
@@ -106,7 +112,8 @@ BM25, fusion and the cross-encoder also returned IDs 2, 3, 4 and 1 in that order
 | `page` | One-based physical page | A reader can open the cited PDF page. |
 | `chunk_id` | SQLite passage row | The preview highlights the exact passage. |
 | Candidate position | This question only | Selects a sentence from the current list. Local prompt positions start at 1. Internal list indices start at 0. |
-| `conversation_id` | Request/response label | Scopes the exact cache and the previous subject for explicit follow-ups. |
+| `conversation_id` | One thread | Reopens a particular thread and scopes the answer cache. |
+| `memory_id` | Browser or API client | Allows recent turns to persist across threads within the same library and search scope. |
 
 ### From ranked fragments to an answer
 
@@ -114,11 +121,13 @@ The phrase “and when” separates two clauses. For the first, the normalized c
 
 ```text
 POST /chat
-  chat -> RagService.ask -> help or scope + version + session cache -> _uncached
+  chat -> RagService.ask -> scope + version -> active_turns -> interpret
+                         -> recall / clarify / route
+                         -> resolved question cache -> _uncached on a miss
                          -> exact heading and bullet lookup if available
                          -> otherwise MiniLM + FTS5 -> RRF -> reranker
-  answer -> evidence -> selection -> stored text and source records
-  Index.still_indexed -> response
+  expand eligible parents -> answer -> evidence -> selection -> stored text and source records
+  Index.still_indexed + version check -> save turn -> response
   click source -> GET /documents/{id}/chunks -> match chunk_id
 ```
 
@@ -126,13 +135,13 @@ POST /chat
 |---|---|---|
 | `offline` (default) | Deterministic English matching | Missing support for a recognized clause returns the no-answer sentence and no sources. |
 | `local` | Local Qwen proposes positions after the English check | Unsupported questions skip generation. Invalid selections or generation errors use the extractive result. |
-| `nvidia`, `groq` or `compatible` | The configured hosted model proposes JSON IDs | Empty selection gives no answer. Invalid provider responses raise 502. These modes require separate authorization and were not live-tested. |
+| `nvidia`, `groq` or `compatible` | A hosted model can select evidence or generate a cited answer, depending on `RAG_ANSWER_STYLE`. | Configured fallback and validation rules apply. This lesson uses offline extraction. |
 
 In a prior five-question sample check, Qwen passed validation on two supported questions. The other three used extraction. See the [verified two-document answer](local-qwen.png) and [QA record](QA.md). The application can establish which stored sentence it displayed. It cannot prove every interpretation of that sentence or reconcile conflicting policies.
 
 **Why deletion changes the result.** The delete transaction removes the travel document and its two passage rows. A subsequent search still finds expenses, but only the deadline is supported. Folio identifies the missing first part and still quotes the deadline. Asking just “When are travel expense claims due?” still works.
 
-**Try a controlled change.** In the example, add `top_k=1` inside `replace(...)` and inspect the result before the reference assertions. Only the highest-ranked passage reaches the evidence selector. The combined question should return no answer. Restore the default before running the original assertions.
+**Try a controlled change.** Ask the same question with `"filters": {"page_to": 1}` before deleting anything. The hotel limit is on page 2 and falls outside the search. Inspect the remaining citation and remove the filter to restore the full answer.
 
 ## 3. HTTP entry points and request handling
 
@@ -149,7 +158,7 @@ This is what Python executes for `python -m app`. The `if __name__ == "__main__"
 | Definition | Lines | Role |
 |---|---:|---|
 | `warmup(rag)` | 14–22 | Primes the cached encoder and optional Qwen in the background. A failure leaves request-time loading available. |
-| `main()` | 25–46 | Parses `--db`, `--port` and `--qwen`. Checks the optional local file's extension, location, size and digest. Creates a service, uses `dataclasses.replace` to select Qwen for this instance when requested, injects it into the app, then starts Uvicorn on loopback. The default port is 8000. An incompatible checkpoint stops this CLI path before serving. |
+| `main()` | 25–46 | Parses the local checkpoint and output path and measures the same labeled cases under all three modes. |
 
 ### [app/main.py](../app/main.py)
 
@@ -181,7 +190,9 @@ Pydantic parses the JSON body before a route receives it.
 | Definition | Lines | Role |
 |---|---:|---|
 | `class SearchFilters(BaseModel)` | 10–15 | Accepts strict optional scope fields and rejects unknown names. |
-| `class ChatRequest(BaseModel)` | 18–21 | Accepts question, optional conversation_id and optional strict filters. |
+| `class ChatRequest(BaseModel)` | 18–22 | Accepts a question, optional thread and memory IDs, and optional search filters. |
+| `class MemoryRequest(BaseModel)` | 25–26 | Requires the private browser key for a memory operation. |
+| `class HistoryRequest(MemoryRequest)` | 29–30 | Requests turns for a private key and optional search filters. |
 
 ### [app/routes.py](../app/routes.py)
 
@@ -189,14 +200,16 @@ Pydantic parses the JSON body before a route receives it.
 
 | Definition | Lines | Role |
 |---|---:|---|
-| `home()` | 19–20 | `GET /` returns the bundled HTML. The browser requests CSS and JavaScript through the static mount. |
-| `sample(filename: str)` | 24–27 | `GET /samples/{filename}` serves only the three named sample files. Reading a sample does not index it. The browser uploads those bytes in a separate request. |
-| `upload_document(file: UploadFile=File(...), rag: RagService=Depends(get_rag))` | 31–34 | `POST /documents` takes multipart field `file`, reads at most the configured size plus one byte or the full upload if unlimited and passes name, bytes and media type to `ingest`. Success returns 201. This is an application limit after multipart parsing. |
-| `list_documents(rag: RagService=Depends(get_rag))` | 38–39 | `GET /documents` returns the indexed metadata list without text or vectors. |
-| `list_document_chunks(document_id: str, rag: RagService=Depends(get_rag))` | 43–45 | `GET /documents/{document_id}/chunks` wraps the service list as `items` and `total`. Each item includes the exact stored text, page and chunk ID. Missing IDs return 404. |
-| `delete_document(document_id: str, rag: RagService=Depends(get_rag))` | 49–51 | `DELETE /documents/{document_id}` calls the service and returns an empty 204 on success. A repeated delete returns 404. |
-| `chat(payload: ChatRequest, response: Response, rag: RagService=Depends(get_rag))` | 56–64 | `POST /chat` and the hidden schema alias `POST /ask` share the same callable. It forwards both fields to `RagService.ask` and returns its dictionary. |
-| `health(rag: RagService=Depends(get_rag))` | 68–69 | `GET /health` reports `ok` and the configured provider. The request can initialize a service, but does not test an embedding, run Qwen or verify an external account. |
+| `home()` | 20–21 | `GET /` returns the bundled HTML. The browser requests CSS and JavaScript through the static mount. |
+| `sample(filename: str)` | 25–28 | `GET /samples/{filename}` serves only the three named sample files. Reading a sample does not index it. The browser uploads those bytes in a separate request. |
+| `upload_document(file: UploadFile=File(...), rag: RagService=Depends(get_rag))` | 32–35 | `POST /documents` takes multipart field `file`, reads at most the configured size plus one byte or the full upload if unlimited and passes name, bytes and media type to `ingest`. Success returns 201. This is an application limit after multipart parsing. |
+| `list_documents(rag: RagService=Depends(get_rag))` | 39–40 | `GET /documents` returns the indexed metadata list without text or vectors. |
+| `list_document_chunks(document_id: str, rag: RagService=Depends(get_rag))` | 44–46 | `GET /documents/{document_id}/chunks` wraps the service list as `items` and `total`. Each item includes the exact stored text, page and chunk ID. Missing IDs return 404. |
+| `delete_document(document_id: str, rag: RagService=Depends(get_rag))` | 50–52 | `DELETE /documents/{document_id}` calls the service and returns an empty 204 on success. A repeated delete returns 404. |
+| `chat(payload: ChatRequest, response: Response, rag: RagService=Depends(get_rag))` | 57–67 | Passes both IDs and filters to the service and exposes answer, cache and query diagnostics. |
+| `history(payload: HistoryRequest, rag: RagService=Depends(get_rag))` | 71–72 | Returns saved questions, answers and citations in chronological order. |
+| `clear_memory(payload: MemoryRequest, rag: RagService=Depends(get_rag))` | 76–78 | Removes saved turns across scopes for one key and returns HTTP 204. |
+| `health(rag: RagService=Depends(get_rag))` | 82–84 | `GET /health` reports `ok` and the configured provider. The request can initialize a service, but does not test an embedding, run Qwen or verify an external account. |
 
 ## 4. Service, ingestion and retrieval
 
@@ -208,10 +221,10 @@ Pydantic parses the JSON body before a route receives it.
 |---|---:|---|
 | `class RagError(Exception)` | 15–20 | A service exception exposing `status_code`, `code` and `detail`. The API turns these into a stable error response. |
 | `RagError.__init__(self, status_code, code, detail)` | 16–20 | Stores those three fields and initializes the parent exception with the safe detail. |
-| `class Settings` | 24–129 | A frozen dataclass carrying `db`, `model`, `top_k`, `min_score`, `provider`, `llm`, API base, hidden key and preload flag. The embedding model and the answering model are independent. |
-| `Settings.max_bytes(self)` | 53–54 | Converts the configured MiB limit into a byte count. Zero disables the limit. |
-| `Settings.read(cls, db_path)` | 57–129 | Class method that reads configuration, resolves the database path, accepts 1–12 results and finite thresholds from 0 to 1, and validates the provider name. A supplied database path takes precedence. Invalid retrieval values or an unknown provider raise 422. |
-| `Settings.read.get(name, default='')` | 62–63 | Reads one option with process precedence over the project file and a fallback for blank values. |
+| `class Settings` | 24–142 | A frozen dataclass carrying `db`, `model`, `top_k`, `min_score`, `provider`, `llm`, API base, hidden key and preload flag. The embedding model and the answering model are independent. |
+| `Settings.chunk_profile(self)` | 55–56 | Identifies the chunking configuration used to build the index. |
+| `Settings.max_bytes(self)` | 59–60 | Converts the configured MiB limit into a byte count. Zero disables the limit. |
+| `Settings.read(cls, db_path)` | 63–142 | Class method that reads configuration, resolves the database path, accepts 1–12 results and finite thresholds from 0 to 1, and validates the provider name. A supplied database path takes precedence. Invalid retrieval values or an unknown provider raise 422. |
 
 ### [rag_core/__init__.py](../rag_core/__init__.py)
 
@@ -219,18 +232,24 @@ The package exports `RagService`, `RagError` and `MAX_BYTES`. This file coordina
 
 | Definition | Lines | Role |
 |---|---:|---|
-| `operation(name)` | 24–37 | A context manager. Code inside `with operation(...)` runs at `yield`. It logs completion or failure, preserves domain errors and maps specified storage, file and conversion errors to `index_error` (503). |
-| `class RagService` | 40–242 | The synchronous interface shared by FastAPI and direct Python callers. It owns one configuration, encoder and index. |
-| `RagService.__init__(self, db_path=None)` | 41–48 | Reads settings and opens or initializes the database. The encoder is constructed without loading weights. |
-| `RagService.ingest(self, filename: str, data: bytes, content_type: str \| None=None)` | 50–68 | Validates argument types and the optional upload size limit. Converts parser failures to `invalid_pdf` (400), encodes the passages in page order and calls `Index.add`. Oversized uploads raise `too_large` (413). No index write occurs if encoding fails. |
-| `RagService.list_documents(self)` | 70–72 | Returns a list of document records. Each contains `document_id`, `filename`, `pages`, `chunks` and `status`. |
-| `RagService.list_chunks(self, document_id: str)` | 74–79 | Returns the document's indexed passages, raising `not_found` if none exist. Successful ingestion guarantees at least one passage. |
-| `RagService.delete(self, document_id: str)` | 81–86 | Returns `True` after one affected document row. If the ID was absent, raises `not_found` (404). |
-| `RagService._planned(self, index, original, normalized, pages, key, previous=None)` | 88–118 | Keep all rewrites upstream of verification and rerank against the original. |
-| `RagService._search(self, index, original, normalized, pages, key)` | 120–159 | One retrieval per independent request. Interleave ranks for the joint answer. |
-| `RagService._partial(self, parts, lists)` | 161–171 | Return citations for supported clauses and identify missing parts. |
-| `RagService.ask(self, question: str, conversation_id: str \| None=None, filters=None)` | 173–224 | Validates the question and session, resolves filters and follow-ups, checks the exact cache, computes on misses and revalidates citations and version. |
-| `RagService._uncached(self, index, question, key)` | 226–242 | Checks the scoped library, matches headings and otherwise retrieves evidence. |
+| `operation(name)` | 32–45 | A context manager. Code inside `with operation(...)` runs at `yield`. It logs completion or failure, preserves domain errors and maps specified storage, file and conversion errors to `index_error` (503). |
+| `class RagService` | 48–337 | The synchronous interface shared by FastAPI and direct Python callers. It owns one configuration, encoder and index. |
+| `RagService.__init__(self, db_path=None)` | 49–57 | Reads settings and opens or initializes the database. The encoder is constructed without loading weights. |
+| `RagService.ingest(self, filename: str, data: bytes, content_type: str \| None=None)` | 59–78 | Validates argument types and the optional upload size limit. Converts parser failures to `invalid_pdf` (400), encodes the passages in page order and calls `Index.add`. Oversized uploads raise `too_large` (413). No index write occurs if encoding fails. |
+| `RagService.list_documents(self)` | 80–82 | Returns a list of document records. Each contains `document_id`, `filename`, `pages`, `chunks` and `status`. |
+| `RagService.list_chunks(self, document_id: str)` | 84–89 | Returns the document's indexed passages, raising `not_found` if none exist. Successful ingestion guarantees at least one passage. |
+| `RagService.delete(self, document_id: str)` | 91–96 | Returns `True` after one affected document row. If the ID was absent, raises `not_found` (404). |
+| `RagService._planned(self, index, original, normalized, pages, key, previous=None)` | 98–129 | Keep all rewrites upstream of verification and rerank against the original. |
+| `RagService._search(self, index, original, normalized, pages, key)` | 131–184 | One retrieval per independent request. Interleave ranks for the joint answer. |
+| `RagService._partial(self, index, parts, lists)` | 186–196 | Return citations for supported clauses and identify missing parts. |
+| `RagService._lane(self, key)` | 198–199 | Selects a lock to coordinate requests sharing a browser key or temporary session. |
+| `RagService.history(self, memory_id, filters=None)` | 201–208 | Resolves the search scope and strips internal subjects before returning saved turns. |
+| `RagService.clear_memory(self, memory_id)` | 210–214 | Serializes a clear operation with this browser's requests. |
+| `RagService.ask(self, question: str, conversation_id: str \| None=None, filters=None, *, memory_id=None)` | 216–271 | Validates input, resolves prior context, routes the question, checks citations and saves the turn. |
+| `RagService._invalidated(session)` | 274–277 | Returns an unsupported answer without citations after a concurrent library change. |
+| `RagService._answered(self, index, question, session_key, decision)` | 279–289 | Checks the cache using the resolved wording and returns a pending key on a miss. |
+| `RagService._overview(self, index, decision, pages, tokenizer)` | 291–317 | Builds summaries or compares subjects using separate sets of scoped evidence. |
+| `RagService._uncached(self, index, question, key, decision)` | 319–337 | Routes scoped questions to section lookup, overview or ranked retrieval. |
 
 ### [rag_core/ingest.py](../rag_core/ingest.py)
 
@@ -239,9 +258,9 @@ Documents are parsed in memory with pypdf. File size, page and character limits 
 | Definition | Lines | Role |
 |---|---:|---|
 | `class InvalidPDF(ValueError)` | 14–15 | A `ValueError` subclass that distinguishes invalid input from storage failures. It inherits its constructor. |
-| `extract(name, mime, data, *, max_pages=0, max_chars=0, size=200, overlap=30, model=DEFAULT_MODEL, details=None, scans=None)` | 18–130 | Routes PDFs page by page, plain text directly and standalone images through OCR. Keeps physical page and scan metadata aligned with chunk IDs. |
-| `extract.append_text(page, body, metadata=None)` | 27–40 | Keep native, agreed and review-only text in separate chunks. |
-| `extract.append_scan(page, result)` | 42–47 | Groups neighboring lines by agreement so uncertain text cannot enter a searchable passage. |
+| `extract(name, mime, data, *, max_pages=0, max_chars=0, size=200, overlap=30, model=DEFAULT_MODEL, details=None, scans=None, parents=None, parent_size=800)` | 18–134 | Routes PDFs page by page, plain text directly and standalone images through OCR. Keeps physical page and scan metadata aligned with chunk IDs. |
+| `extract.append_text(page, body, metadata=None)` | 27–44 | Keep native, agreed and review-only text in separate chunks. |
+| `extract.append_scan(page, result)` | 46–51 | Groups neighboring lines by agreement so uncertain text cannot enter a searchable passage. |
 
 ### [rag_core/embeddings.py](../rag_core/embeddings.py)
 
@@ -260,24 +279,26 @@ SQLite is both the metadata store and the vector store. `documents` has one row 
 | Definition | Lines | Role |
 |---|---:|---|
 | `class IndexFailure(Exception)` | 13–14 | Signals incompatible models or unusable vector data. `operation` translates this exception to a service error. |
-| `class Index` | 17–262 | A small exact-search store. Instances retain a database path and embedding model identifier, opening connections per operation. |
-| `Index.__init__(self, path, model, profile='token-v1:200:30')` | 18–74 | Creates the relational and FTS5 indexes. Initializes trigger-based synchronization, backfills keyword search and retains existing documents. |
-| `Index.version(self)` | 76–78 | Reads the SQLite change token for cache invalidation across service instances. |
-| `Index.scoped(self, scope)` | 80–85 | Copies the index handle with a request-local scope without changing the shared service. |
-| `Index.body(self)` | 88–89 | Chooses original or heading-clipped text in scoped SELECT queries. |
-| `Index.lexical(self, question, limit)` | 91–107 | Uses literal terms, Porter stemming and BM25 to find keyword candidates with document and page metadata. |
-| `Index.contextual(self, rows)` | 109–119 | Adds short metadata to temporary reranker input only. |
-| `Index.neighbors(self, rows)` | 121–137 | One adjacent chunk each way, same document, physical page and heading. |
-| `Index.connect(self)` | 139–144 | Opens a connection with named rows and foreign keys enabled. SQLite needs the foreign-key setting on every connection for cascading deletes. |
-| `Index.check_compatible(self, transaction=None)` | 146–157 | Rejects old or mismatched chunk profiles and embedding models on search and insertion. Prevents mixed libraries. |
-| `Index.add(self, filename, pages, passages, vectors, details=None, scans=None)` | 159–181 | Allocates a UUID, begins an immediate transaction and rejects mixed embedding models. Inserts the document and little-endian float32 vectors together. `zip(..., strict=True)` catches unequal passage and vector counts. Exceptions roll back the transaction. |
-| `Index.documents(self)` | 183–186 | Reads metadata in insertion order and reports every committed record as `indexed`. There is no pending queue. |
-| `Index.chunks(self, doc_id)` | 188–201 | Fetches one document's chunk ID, page and text in chunk order. Vector bytes stay on the server. |
-| `Index.delete(self, doc_id)` | 203–205 | Deletes the parent by ID and returns the row count. `ON DELETE CASCADE` removes its passages and embeddings in the same transaction. |
-| `Index.uses_ocr(self, sources)` | 207–211 | Mark OCR citations without changing the public source fields. |
-| `Index.still_indexed(self, sources)` | 213–222 | Checks chunk, document, filename and page together in a fresh read snapshot after generation. |
-| `Index.text_pages(self)` | 224–235 | Reads indexed text from the current model index and groups chunks by document and physical page. |
-| `Index.search(self, query, top_k, threshold)` | 237–262 | Joins documents and passages. For each row it checks the model, reads the float32 vector, checks its norm and takes a dot product. It filters at `min_score`, sorts descending and returns up to `top_k` hits. Equal scores preserve chunk order. The full scan trades speed at scale for transparent ranking. |
+| `class Index` | 17–364 | A small exact-search store. Instances retain a database path and embedding model identifier, opening connections per operation. |
+| `Index.__init__(self, path, model, profile='structure-v2:800:200:30')` | 18–88 | Creates the relational and FTS5 indexes. Initializes trigger-based synchronization, backfills keyword search and retains existing documents. |
+| `Index.version(self)` | 90–92 | Reads the SQLite change token for cache invalidation across service instances. |
+| `Index.scoped(self, scope)` | 94–99 | Copies the index handle with a request-local scope without changing the shared service. |
+| `Index.body(self)` | 102–103 | Chooses original or heading-clipped text in scoped SELECT queries. |
+| `Index.lexical(self, question, limit)` | 105–121 | Uses literal terms, Porter stemming and BM25 to find keyword candidates with document and page metadata. |
+| `Index.expand_parents(self, hits)` | 123–181 | Expand only final ranked children, once per parent and in first-hit order. |
+| `Index.contextual(self, rows)` | 183–193 | Adds short metadata to temporary reranker input only. |
+| `Index.neighbors(self, rows)` | 195–211 | One adjacent chunk each way, same document, physical page and heading. |
+| `Index.connect(self)` | 213–218 | Opens a connection with named rows and foreign keys enabled. SQLite needs the foreign-key setting on every connection for cascading deletes. |
+| `Index.check_compatible(self, transaction=None)` | 220–234 | Rejects old or mismatched chunk profiles and embedding models on search and insertion. Prevents mixed libraries. |
+| `Index.add(self, filename, pages, passages, vectors, details=None, scans=None, parents=None)` | 236–270 | Allocates a UUID, begins an immediate transaction and rejects mixed embedding models. Inserts the document and little-endian float32 vectors together. `zip(..., strict=True)` catches unequal passage and vector counts. Exceptions roll back the transaction. |
+| `Index._insert_parents(db, document_id, parents)` | 273–280 | Writes parent context and associates it with the searchable child passages. |
+| `Index.documents(self)` | 282–285 | Reads metadata in insertion order and reports every committed record as `indexed`. There is no pending queue. |
+| `Index.chunks(self, doc_id)` | 287–303 | Fetches one document's chunk ID, page and text in chunk order. Vector bytes stay on the server. |
+| `Index.delete(self, doc_id)` | 305–307 | Deletes the parent by ID and returns the row count. `ON DELETE CASCADE` removes its passages and embeddings in the same transaction. |
+| `Index.uses_ocr(self, sources)` | 309–313 | Mark OCR citations without changing the public source fields. |
+| `Index.still_indexed(self, sources)` | 315–324 | Checks chunk, document, filename and page together in a fresh read snapshot after generation. |
+| `Index.text_pages(self)` | 326–337 | Reads indexed text from the current model index and groups chunks by document and physical page. |
+| `Index.search(self, query, top_k, threshold)` | 339–364 | Joins documents and passages. For each row it checks the model, reads the float32 vector, checks its norm and takes a dot product. It filters at `min_score`, sorts descending and returns up to `top_k` hits. Equal scores preserve chunk order. The full scan trades speed at scale for transparent ranking. |
 
 ## 5. Answer selection and local inference
 
@@ -287,19 +308,14 @@ Exact list questions can use indexed heading lookup before embedding. Other ques
 
 | Definition | Lines | Role |
 |---|---:|---|
-| `evidence(hits)` | 26–48 | Joins some broken lines, splits on punctuation and likely headings, normalizes whitespace and removes duplicate sentences within each document page. Returns `(quote, source)` pairs. The source retains the chunk ID even though the model sees only a short sentence. |
-| `hosted(settings, question, items)` | 55–92 | For an explicitly selected provider, sends the question and numbered candidate texts using HTTPX. The requested JSON has one `ids` array with up to five zero-based integers. Rejects malformed or out-of-range selections, removes duplicates and maps provider failures to 502. A valid ID proves the quote exists. The hosted path relies on the provider for relevance and does not rerun the local English gate. |
-| `terms(text)` | 101–113 | Lowercases the text, removes common function words, simplifies some plurals and normalizes approval variants. Returns a set, so word order is lost. This explains both useful matches and possible false positives. |
-| `counted_phrase(part)` | 126–149 | Builds a pattern for a number next to the requested object or unit. For a question about a count of claims, `14 calendar days` describes time and supplies no claim count. Returns `None` when no count is requested. |
-| `has_location(quote)` | 152–156 | Removes misleading phrases such as “returning from” before testing for location cues. A travel deadline alone cannot establish where to file. |
-| `clauses(question)` | 159–167 | Separates explicit independent subquestions before batched embedding. |
-| `conflict(ids, items)` | 170–180 | Compares numeric values when the surrounding statements are identical. |
-| `offline(question, items)` | 183–225 | Splits recognized compound questions into at most five parts. For each it requires content terms, additional information and applicable cues such as a date, amount, count, reason or location. It takes the first suitable candidate for each part and deduplicates IDs. A limited second split handles “what … and the …”. If any part fails, the entire selection is empty. |
-| `semantic_support(question, items, reranker)` | 228–289 | Scores retrieved sentences for paraphrases, requiring a strong score and margin plus applicable quantity, time and qualifier checks for each clause. |
-| `answer(settings, question, hits, reranker=None)` | 292–337 | Dispatches to extraction, local selection or hosted selection. No candidates or no selected IDs yields the unknown sentence and an empty list. Otherwise it builds one line per stored quote, adds `[document, p. page]` and deduplicates the source records. A source includes `document`, `document_id`, `page` and `chunk_id`. |
-| `normalize_question(question, pages, tokenizer=None)` | 347–395 | Removes common command phrasing, then compares longer words with the active PDF vocabulary. Only limited transpositions or omitted letters with a unique nearest match are repaired. Definition framing is normalized without rewriting arbitrary nouns. |
-| `section_query(question)` | 398–406 | Normalizes short requests into a heading candidate while retaining meaningful modifiers such as non. |
-| `section_answer(target, pages)` | 409–466 | Joins overlapping page chunks and returns the matching list with source IDs, or yields control to vector search. |
+| `_completion(settings, system, context, failure)` | 33–65 | POST one chat completion and return the raw message content. |
+| `hosted(settings, question, items)` | 68–84 | For an explicitly selected provider, sends the question and numbered candidate texts using HTTPX. The requested JSON has one `ids` array with up to five zero-based integers. Rejects malformed or out-of-range selections, removes duplicates and maps provider failures to 502. A valid ID proves the quote exists. The hosted path relies on the provider for relevance and does not rerun the local English gate. |
+| `generate(settings, question, items)` | 95–104 | Requests a generated answer and checks the returned evidence references. |
+| `cited_ids(text, count)` | 107–114 | Inline [n] references that point at a provided passage, in order. |
+| `answer(settings, question, hits, reranker=None)` | 117–193 | Dispatches to extraction, local selection or hosted selection. No candidates or no selected IDs yields the unknown sentence and an empty list. Otherwise it builds one line per stored quote, adds `[document, p. page]` and deduplicates the source records. A source includes `document`, `document_id`, `page` and `chunk_id`. |
+| `section_query(question)` | 203–211 | Normalizes short requests into a heading candidate while retaining meaningful modifiers such as non. |
+| `section_answer(target, pages)` | 214–271 | Joins overlapping page chunks and returns the matching list with source IDs, or yields control to vector search. |
+| `excerpt_answer(items, mode)` | 274–284 | Render only validated, verbatim evidence for comparisons and overviews. |
 
 ### [rag_core/local_qwen.py](../rag_core/local_qwen.py)
 
@@ -348,8 +364,6 @@ This sequence changes the contents of the library while asking the same question
 | Definition | Lines | Role |
 |---|---:|---|
 | `test_handoff_api(tmp_path)` | 20–98 | Starts empty, adds two policies, checks the missing expense deadline, then adds expenses and verifies the loan-plus-deadline answer. Deletes equipment, checks the combined question again and verifies surviving and missing chunks with a fresh service. |
-| `test_handoff_api.upload(name)` | 28–35 | Downloads a bundled sample through the in-process test client, posts it as multipart data and records its generated ID by name. |
-| `test_handoff_api.ask(question, *expected)` | 37–56 | Asserts a generated conversation ID and exact expected answer or abstention. Follows each source to the right document, page, chunk and fact. |
 | `test_grounding_edges(question, text, expected)` | 107–117 | Checks that a price cannot answer a time question and that amounts stay attached across wrapped lines and a chunk boundary. |
 
 ### [tests/test_grounding.py](../tests/test_grounding.py)
@@ -411,8 +425,11 @@ These checks connect the packaged instructions to the behavior a reviewer will s
 | Open the workspace | `start`, `modeLabel`, `sync`, `render` | Reads health and documents. Shows the configured mode and enables prompts appropriate to the filenames present. |
 | Upload files | Picker and drag/drop handlers, `upload`, `lock`, `notify` | Sends one multipart request per file. Sample loading fetches local PDF bytes first. It reports errors and retains the successful uploads. |
 | Ask a question | Form submit and key handlers, `ask`, `bottom` | Posts JSON, keeps the returned conversation ID and creates one button per source. Enter submits. Shift+Enter inserts a line break. |
+| Open a new chat | `reset`, `rememberView` | Starts a blank thread with the same private memory key. |
+| Resume a thread | `refreshHistory`, `renderHistory`, `showChat` | Loads chats for the active filters and rebuilds source buttons. |
+| Clear memory | `memoryRequest`, `reset` | Deletes the browser key's chats across scopes after confirmation. |
 | Inspect a source | `preview`, `dialog` | Fetches indexed passages, finds the cited chunk and highlights it. This view displays extracted text. |
-| Remove a file | `confirmDelete`, `render`, `reset` | After a successful delete the browser clears its chat and refreshes the displayed list. New chat alone leaves documents intact. |
+| Remove a file | `confirmDelete`, `render`, `reset` | Deleting a document clears all saved chats for the library and refreshes the displayed list. |
 | Navigate on mobile | `drawer`, resize and keyboard handlers | Moves focus into the library. Tab cycles inside it. Escape closes a dialog first, then the drawer. |
 | Build the page safely | `$`, `el`, `icon`, `button`, `request` | Locates nodes, builds controls, inserts text with `textContent` and turns unsuccessful HTTP responses into visible errors. |
 
@@ -448,7 +465,7 @@ Package marker for the isolated comparison tools.
 
 | Definition | Lines | Role |
 |---|---:|---|
-| `chunks(text, size=110, overlap=20)` | 5–26 | Retains the original sentence-aware word windows solely for the benchmark. |
+| `chunks(text, size=110, overlap=20)` | 5–26 | Yields only the text of the token windows for callers that do not need their metadata. |
 
 ### [evaluation/run.py](../evaluation/run.py)
 
@@ -458,31 +475,27 @@ Package marker for the isolated comparison tools.
 | `evaluate(rag, question, expected)` | 36–90 | Runs the actual service and checks expected facts, complete evidence sentences, source IDs, ranks and pages. |
 | `evaluate.timed(*args)` | 39–43 | Times the real retrieval function including the preceding normalization and query encoding, excluding answer selection. |
 | `summarize(rows)` | 93–108 | Aggregates rates across known questions separately from abstention accuracy, and measures latency across all cases. |
-| `main()` | 111–150 | Runs the four isolated configurations, shares warmed weights and writes metrics and per-query evidence to JSON. |
+| `main()` | 111–150 | Parses the local checkpoint and output path and measures the same labeled cases under all three modes. |
 
 ### [rag_core/chunking.py](../rag_core/chunking.py)
 
 | Definition | Lines | Role |
 |---|---:|---|
-| `load_tokenizer(model)` | 15–38 | Resolves a local tokenizer and subtracts special tokens from the smallest known model limit. Caches the result. |
-| `validate(model, size, overlap)` | 41–45 | Confirms that the configured overlap and token budget fit the embedding model before indexing. |
-| `heading(line)` | 48–58 | Infers numbered or short title lines while skipping obvious running headers and punctuation. |
-| `boundary(levels, low, high)` | 61–69 | Recursively tries structural, paragraph, sentence and word cuts in an acceptable range before using the token limit. |
-| `page_chunks(text, size, overlap, model)` | 72–140 | Uses offsets, protected spans, a bounded window, natural overlap and per-page deduplication to yield original text, token count and heading. |
-| `chunks(text, size=200, overlap=30, model=DEFAULT_MODEL)` | 143–145 | Yields only the text of the token windows for callers that do not need their metadata. |
+| `load_tokenizer(model)` | 16–39 | Resolves a local tokenizer and subtracts special tokens from the smallest known model limit. Caches the result. |
+| `validate(model, size, overlap)` | 42–46 | Confirms that the configured overlap and token budget fit the embedding model before indexing. |
+| `class Child` | 50–53 | Represents a searchable passage within a parent. |
+| `class Parent` | 57–61 | Groups child passages with their surrounding source text. |
+| `heading(line)` | 72–89 | Infers numbered or short title lines while skipping obvious running headers and punctuation. |
+| `sections(text)` | 92–120 | Hard section cuts precede packing, including headings followed by lists. |
+| `_units(lo, hi, levels, limit)` | 123–135 | Descend only into oversized blocks. Return the ends of indivisible units. |
+| `_windows(text, tokenizer, limit, overlap=0)` | 138–192 | Pack recursive paragraph, list, sentence, word and token units into spans. |
+| `page_parents(text, size=200, overlap=30, model=DEFAULT_MODEL, parent_size=800)` | 195–203 | Splits a page at structural boundaries and recursively partitions oversized sections. |
+| `page_chunks(text, size, overlap, model, parent_size=800)` | 206–209 | Exposes the child passages for callers that only need searchable text. |
+| `chunks(text, size=200, overlap=30, model=DEFAULT_MODEL, parent_size=800)` | 212–214 | Yields only the text of the token windows for callers that do not need their metadata. |
 
 ### [rag_core/retrieval.py](../rag_core/retrieval.py)
 
-| Definition | Lines | Role |
-|---|---:|---|
-| `fuse(*rankings, k=60)` | 11–23 | Adds reciprocal ranks per distinct passage in each list, with one-based ranks, a constant of 60 and stable ties. |
-| `class Reranker` | 26–86 | Holds the tokenizer, a cached cross-encoder and a lock for CPU inference. |
-| `Reranker.__init__(self, name)` | 27–31 | Stores the selected model name, unloaded state and synchronization primitives. |
-| `Reranker.load(self)` | 33–49 | Loads a one-score classifier from cached safetensors with remote code and networking disabled. |
-| `Reranker.score(self, question, candidates)` | 51–57 | Tokenizes query and candidate pairs and calculates raw relevance logits under inference mode. |
-| `Reranker.scores(self, question, candidates)` | 59–79 | Serializes loading and inference, checks for invalid scores and signals a safe fallback on failure. |
-| `Reranker.rank(self, question, candidates)` | 81–86 | Sorts candidates by descending score or preserves the fused order when inference cannot run. |
-| `retrieve(index, settings, reranker, question, query, original=None)` | 89–101 | Combines lexical and semantic candidates. The original question guides the second pass before the final top-k cut. |
+Compatibility imports for `Reranker`, `fuse` and `retrieve`. See the retrieval modules in section 10.
 
 ### [tests/test_retrieval.py](../tests/test_retrieval.py)
 
@@ -507,9 +520,9 @@ Package marker for the isolated comparison tools.
 | `test_rule_integrity_and_fallback()` | 48–61 | Covers short pages, currency, dates, long sentences and token-level splitting without spaces. |
 | `test_config_validation(monkeypatch, key, value)` | 68–72 | Checks invalid chunk, overlap, retrieval depth and score settings. |
 | `test_metadata_and_incompatibility(tmp_path, monkeypatch)` | 75–104 | Checks persisted source metadata, mismatched profiles, legacy indexes, source integrity and deletion. |
-| `test_model_failures_and_untrusted_text(tmp_path)` | 107–126 | Checks provider failures, untrusted instructions, unsupported questions and invalid hosted IDs. |
-| `test_semantic_policy_api(tmp_path)` | 129–149 | Uses real local embedding and reranking weights to exercise policy paraphrases, near misses and source pages through FastAPI. |
-| `test_missing_qualifier()` | 152–158 | Ensures even a high semantic score cannot override a missing qualifier in a near-identical phrase. |
+| `test_model_failures_and_untrusted_text(tmp_path)` | 107–127 | Checks provider failures, untrusted instructions, unsupported questions and invalid hosted IDs. |
+| `test_semantic_policy_api(tmp_path)` | 130–150 | Uses real local embedding and reranking weights to exercise policy paraphrases, near misses and source pages through FastAPI. |
+| `test_missing_qualifier()` | 153–159 | Ensures even a high semantic score cannot override a missing qualifier in a near-identical phrase. |
 
 See [benchmark methods and results](evaluation.md), [labels](../evaluation/labels.json), [baseline](../evaluation/before.json) and [all four runs](../evaluation/results.json). The longer [fieldwork](../samples/fieldwork.pdf) and [archive](../samples/archives.pdf) policies force multiple chunks per page.
 
@@ -519,16 +532,16 @@ See [benchmark methods and results](evaluation.md), [labels](../evaluation/label
 | Definition | Lines | Role |
 |---|---:|---|
 | `redis_command(port, *parts)` | 18–36 | Minimal bounded RESP2 transport for GET, SET EX and DEL on loopback. |
-| `class AnswerCache` | 39–134 | Stores session-scoped exact answers and protects concurrent requests using striped locks. |
+| `class AnswerCache` | 39–138 | Stores session-scoped exact answers and protects concurrent requests using striped locks. |
 | `AnswerCache.__init__(self, settings)` | 41–51 | Initializes the per-process signing secret, memory mirror, TTL, small topic store and locks. |
 | `AnswerCache.key(self, *fields)` | 53–55 | Hashes the settings, scope, session, library change token and resolved question into opaque cache identifiers. |
 | `AnswerCache.remote(self, *args)` | 57–65 | Skips disabled Redis. On a transport error, uses memory and waits 15 seconds before trying Redis again. |
 | `AnswerCache.get(self, key)` | 67–82 | Checks local expiry and the Redis message signature before restoring answer text, references and mode. |
 | `AnswerCache.put(self, key, answer, refs, mode)` | 84–96 | Serializes only bounded responses, evicts the oldest entry and optionally writes to Redis with an expiry. |
-| `AnswerCache.topic(self, key)` | 98–101 | Returns the unexpired subject for an explicit follow-up. |
-| `AnswerCache.remember(self, key, subject)` | 103–108 | Bounds short-lived subjects to 128 sessions and scopes. |
-| `AnswerCache.transformation(self, key, build)` | 110–126 | Cache immutable plans separately. The caller holds the session's query lock. |
-| `AnswerCache.clear(self)` | 128–134 | Invalidates topics, local answers and only this instance's Redis entries after mutations. |
+| `AnswerCache.recent(self, key)` | 98–101 | Reads temporary conversation context for a client without a persistent memory key. |
+| `AnswerCache.remember(self, key, turn)` | 103–112 | Retains a bounded, short-lived window of recent turns for a session. |
+| `AnswerCache.transformation(self, key, build)` | 114–130 | Cache immutable plans separately. The caller holds the session's query lock. |
+| `AnswerCache.clear(self)` | 132–138 | Invalidates topics, local answers and only this instance's Redis entries after mutations. |
 
 ### [rag_core/ocr.py](../rag_core/ocr.py)
 
@@ -560,7 +573,6 @@ See [benchmark methods and results](evaluation.md), [labels](../evaluation/label
 | `test_missing_subject(rag)` | 41–45 | Guards against selecting a different product with a high cross-encoder score. |
 | `test_partial_and_instruction(rag)` | 48–53 | Requires an explicit unsupported part and suppresses a malicious evidence line. |
 | `test_scoped_http(rag, retrieval)` | 57–79 | Runs both retrieval modes through document, page, duplicate and section constraints. |
-| `test_scoped_http.ask(question=Q, **filters)` | 62–63 | Submits a filtered question through FastAPI. |
 | `test_section_clipping(rag)` | 82–86 | Checks scoped text isolation when two headings share one short chunk. |
 | `test_parent_scope(rag)` | 89–98 | Verifies that adjacent context stays within one page. |
 | `test_windows_scans(rag)` | 101–149 | Runs real Windows OCR on fictional scans, EXIF rotation and a mixed PDF, then checks deletion. |
@@ -596,8 +608,153 @@ See [benchmark methods and results](evaluation.md), [labels](../evaluation/label
 
 | Definition | Lines | Role |
 |---|---:|---|
-| `class QueryPlan` | 27–33 | Carries trusted query text, candidate searches, intent, protected constraints and explicit clause structure. |
-| `definitions(question, pages)` | 36–50 | Expand only an unambiguous long form printed in the scoped documents. |
-| `protected(question)` | 53–56 | Records polarity, modifiers, quantities and entity-like words before comparing a candidate paraphrase. |
-| `safe_variant(text, question)` | 59–72 | Only allow bounded questions with matching literal constraints and a shared subject. |
-| `plan(settings, original, normalized, pages)` | 75–131 | Generate a guarded structured plan or use the conservative local parse. |
+| `class QueryPlan` | 18–24 | Carries trusted query text, candidate searches, intent, protected constraints and explicit clause structure. |
+| `plan(settings, original, normalized, pages)` | 27–77 | Generate a guarded structured plan or use the conservative local parse. |
+
+## 10. Conversation memory, routing and additional tests
+
+### [rag_core/context_validator.py](../rag_core/context_validator.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `_source(hit, start, end)` | 8–19 | Associates evidence with the original passage used for a citation. |
+| `references(source)` | 22–27 | Expand a multi-child citation without exposing internal offsets to clients. |
+| `evidence(hits)` | 30–55 | Joins some broken lines, splits on punctuation and likely headings, normalizes whitespace and removes duplicate sentences within each document page. Returns `(quote, source)` pairs. The source retains the chunk ID even though the model sees only a short sentence. |
+| `terms(text)` | 64–76 | Lowercases the text, removes common function words, simplifies some plurals and normalizes approval variants. Returns a set, so word order is lost. This explains both useful matches and possible false positives. |
+| `counted_phrase(part)` | 89–112 | Builds a pattern for a number next to the requested object or unit. For a question about a count of claims, `14 calendar days` describes time and supplies no claim count. Returns `None` when no count is requested. |
+| `has_location(quote)` | 115–119 | Removes misleading phrases such as “returning from” before testing for location cues. A travel deadline alone cannot establish where to file. |
+| `conflict(ids, items)` | 122–132 | Compares numeric values when the surrounding statements are identical. |
+| `direction_matches(question, quote)` | 135–137 | Checks whether evidence supports the direction of a relationship in the question. |
+| `offline(question, items)` | 140–187 | Splits recognized compound questions into at most five parts. For each it requires content terms, additional information and applicable cues such as a date, amount, count, reason or location. It takes the first suitable candidate for each part and deduplicates IDs. A limited second split handles “what … and the …”. If any part fails, the entire selection is empty. |
+| `semantic_support(question, items, reranker)` | 190–253 | Scores retrieved sentences for paraphrases, requiring a strong score and margin plus applicable quantity, time and qualifier checks for each clause. |
+| `highlights(hits, subject='', limit=4)` | 256–275 | Select short, distinct excerpts. A scoped overview samples across pages. |
+
+### [rag_core/conversation_manager.py](../rag_core/conversation_manager.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `resolve_followup(question, subject)` | 18–38 | Return the standalone wording and whether to retain the previous topic. |
+| `grounded_subject(question, sources, intent, mode='')` | 41–56 | Extracts a single subject from a supported question about one document. |
+| `active_turns(history, session)` | 59–67 | Continue an existing thread first. A new thread starts with recent context. |
+| `interpret(question, turns)` | 70–120 | Return standalone question, retained subject and optional local recall. |
+
+### [rag_core/intent_classifier.py](../rag_core/intent_classifier.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `classify(question)` | 18–48 | Identifies the type of question before retrieval. |
+
+### [rag_core/memory.py](../rag_core/memory.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `owner_key(memory_id)` | 14–17 | Validates the private key and hashes it for SQLite lookups. |
+| `class ConversationStore` | 20–69 | Save recent turns only for clients supplying a private memory ID. |
+| `ConversationStore.__init__(self, index)` | 23–35 | Creates the history table, lookup index and document deletion trigger. |
+| `ConversationStore.history(self, owner, scope)` | 37–44 | Return newest first. Library edits never provide evidence via history. |
+| `ConversationStore.append(self, owner, scope, session, version, turn)` | 46–65 | Verifies the library version before saving a turn and pruning old records. |
+| `ConversationStore.clear(self, owner)` | 67–69 | Removes one key's history across all scopes. |
+
+### [rag_core/query_decomposer.py](../rag_core/query_decomposer.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `clauses(question)` | 10–22 | Separates explicit independent subquestions before batched embedding. |
+| `comparison(question)` | 25–44 | Recognize two named sides. Leave ambiguous multi-way comparisons intact. |
+
+### [rag_core/query_rewriter.py](../rag_core/query_rewriter.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `definitions(question, pages)` | 20–34 | Expand only an unambiguous long form printed in the scoped documents. |
+| `expand_glossary(normalized, glossary)` | 37–40 | Adds an expansion found in the scoped source text. |
+| `protected(question)` | 43–46 | Records polarity, modifiers, quantities and entity-like words before comparing a candidate paraphrase. |
+| `safe_variant(text, question)` | 49–62 | Only allow bounded questions with matching literal constraints and a shared subject. |
+| `normalize_question(question, pages, tokenizer=None)` | 65–124 | Removes common command phrasing, then compares longer words with the active PDF vocabulary. Only limited transpositions or omitted letters with a unique nearest match are repaired. Definition framing is normalized without rewriting arbitrary nouns. |
+
+### [rag_core/query_router.py](../rag_core/query_router.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `class Route` | 11–14 | Carries the detected intent, subjects and optional clarification. |
+| `route(question)` | 17–33 | Selects a request path and enforces the compound question limit. |
+| `section_targets(question, intent)` | 36–52 | Probe the exact heading first, then a short procedure heading if applicable. |
+
+### [rag_core/reranker.py](../rag_core/reranker.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `class Reranker` | 11–71 | Holds the tokenizer, a cached cross-encoder and a lock for CPU inference. |
+| `Reranker.__init__(self, name)` | 12–16 | Stores the selected model name, unloaded state and synchronization primitives. |
+| `Reranker.load(self)` | 18–34 | Loads a one-score classifier from cached safetensors with remote code and networking disabled. |
+| `Reranker.score(self, question, candidates)` | 36–42 | Tokenizes query and candidate pairs and calculates raw relevance logits under inference mode. |
+| `Reranker.scores(self, question, candidates)` | 44–64 | Serializes loading and inference, checks for invalid scores and signals a safe fallback on failure. |
+| `Reranker.rank(self, question, candidates)` | 66–71 | Sorts candidates by descending score or preserves the fused order when inference cannot run. |
+
+### [rag_core/retriever.py](../rag_core/retriever.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `fuse(*rankings, k=60)` | 4–16 | Adds reciprocal ranks per distinct passage in each list, with one-based ranks, a constant of 60 and stable ties. |
+| `retrieve(index, settings, reranker, question, query, original=None)` | 19–31 | Combines lexical and semantic candidates. The original question guides the second pass before the final top-k cut. |
+
+### [tests/test_answer_style.py](../tests/test_answer_style.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `hit()` | 16–18 | Creates a candidate source for an answer test. |
+| `hosted_cfg(**extra)` | 21–25 | Creates provider settings for isolated answer tests. |
+| `stub_post(content)` | 29–34 | Replaces the hosted HTTP call with a controlled response. |
+| `test_generative_success_cites_passages()` | 37–45 | Checks generative success cites passages. |
+| `test_generative_model_abstention()` | 48–51 | Checks generative model abstention. |
+| `test_generative_failure_falls_back_to_quotes()` | 54–60 | Checks generative failure falls back to quotes. |
+| `test_generative_failure_raises_when_configured()` | 63–68 | Checks generative failure raises when configured. |
+| `test_generative_answers_without_deterministic_support()` | 71–79 | Checks generative answers without deterministic support. |
+| `test_generative_uncited_answer_is_rejected()` | 82–85 | Checks generative uncited answer is rejected. |
+| `test_substitution_typo_reaches_retrieval(tmp_path)` | 88–104 | Checks substitution typo reaches retrieval. |
+| `test_substitution_typo_reaches_retrieval.spy(rows)` | 95–97 | Records the search invoked for a misspelled question. |
+| `test_health_reports_mode(tmp_path)` | 107–111 | Checks health reports mode. |
+
+### [tests/test_conversation_memory.py](../tests/test_conversation_memory.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `service(path)` | 18–23 | Creates an isolated library with deterministic test embeddings. |
+| `rag(tmp_path)` | 27–31 | Creates an isolated library with deterministic test embeddings. |
+| `test_reopen_new_chat_and_switch_threads(rag)` | 34–44 | Checks restart persistence and thread-specific follow-ups. |
+| `test_memory_recall_does_not_call_models(rag)` | 47–55 | Blocks model calls and checks local question and answer recall. |
+| `test_comparison_and_recap(rag)` | 58–65 | Checks two-topic comparison and recall of earlier questions. |
+| `test_list_context_across_chats(rag)` | 68–74 | Resolves an ordinal and switches between requirement types. |
+| `test_memory_scope_owner_and_clear(rag)` | 77–97 | Verifies key and filter isolation, invalid IDs and selective clearing. |
+| `test_retention_and_library_changes(rag)` | 100–113 | Checks eviction, document addition and library-wide deletion behavior. |
+| `test_unkeyed_session_does_not_persist(rag)` | 116–122 | Confirms temporary context disappears after restart. |
+| `test_failed_followup_never_supplies_missing_evidence(rag)` | 125–128 | Ensures an unsupported follow-up cannot create a new fact. |
+
+### [tests/test_parent_child.py](../tests/test_parent_child.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `count(text)` | 16–17 | Counts tokens to check passage budgets. |
+| `test_hard_sections_and_recursive_windows()` | 20–39 | Checks hard sections and recursive windows. |
+| `rag(tmp_path, monkeypatch)` | 43–51 | Supplies an isolated index and fixed vectors to separate logic from model quality. |
+| `test_expand_after_ranking_and_cite_correct_child(rag, mode)` | 59–80 | Checks expand after ranking and cite correct child. |
+| `test_cross_child_quote_and_delete(rag)` | 83–96 | Checks cross child quote and delete. |
+| `test_ineligible_sibling_never_expands(rag)` | 99–108 | Checks ineligible sibling never expands. |
+| `test_profile_change_and_reopen(rag, monkeypatch)` | 111–124 | Checks profile change and reopen. |
+| `test_invalid_parent_budget(rag, monkeypatch, bad)` | 128–131 | Checks invalid parent budget. |
+
+### [tests/test_query_understanding.py](../tests/test_query_understanding.py)
+
+| Definition | Lines | Role |
+|---|---:|---|
+| `rag(tmp_path)` | 18–28 | Supplies an isolated index and fixed vectors to separate logic from model quality. |
+| `test_intent(question, intent)` | 44–45 | Checks intent. |
+| `test_independent_clauses_and_bound(rag)` | 48–57 | Checks independent clauses and bound. |
+| `test_scoped_conversation_and_headers(rag)` | 60–79 | Checks scoped conversation and headers. |
+| `test_comparison(rag, question)` | 87–95 | Checks comparison. |
+| `test_summary_is_scoped_and_filtered(rag)` | 98–107 | Checks summary is scoped and filtered. |
+| `test_typed_support_and_direction(rag)` | 110–115 | Checks typed support and direction. |
+| `test_glossary_without_qwen(rag)` | 118–126 | Checks glossary without qwen. |
+| `test_related_clauses_use_local_subject(rag)` | 129–133 | Checks related clauses use local subject. |
+| `test_heading_routes(rag)` | 136–143 | Checks heading routes. |
+| `test_location_phrasing_and_time(rag)` | 146–151 | Checks location phrasing and time. |

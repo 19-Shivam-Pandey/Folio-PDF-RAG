@@ -12,7 +12,8 @@ FastAPI   app/main.py, routes.py, deps.py
 RagService    rag_core/__init__.py
   |-- ingest  -> ingest.extract -> Encoder -> Index.add ----> SQLite
   |-- list, preview, delete -------------------------------> SQLite
-  |-- resolve scope + library version -> exact session cache -> validate citations
+  |-- resolve scope + library version -> read recent turns -> local recall
+  |-- resolve references -> route question -> exact session cache
   |-- exact list heading -> indexed page and matching bullets -> source check
   +-- other questions -> MiniLM cosine + SQLite FTS5 BM25
                               |
@@ -48,9 +49,20 @@ RagService    rag_core/__init__.py
 
 **Grounding.** The ranked children expand to unique parents in first-hit order. A filtered or clipped sibling prevents expansion. Matching sentences map back to their child IDs, including multiple IDs for a sentence that crosses a child boundary. The service validates quantities, locations and time cues, suppresses FAQ prompts and obvious instruction fragments, and checks citations against the scoped index before returning an answer. See the [evaluation](evaluation.md) for limitations.
 
-**Operations.** Inserts commit atomically after embedding. A foreign key cascades deletion to passages and vectors. Before returning an answer the service checks that cited chunks still exist. SQLite preserves the library across restarts. A bounded in-process topic map stores a single short subject per conversation and scope. Database deletion is logical and does not erase backups. Keep the single-user server on loopback and use non-sensitive PDFs. There is no authentication or PDF parser isolation.
+**Operations.** Inserts commit atomically after embedding. A foreign key cascades deletion to passages and vectors. Before returning an answer the service checks that cited chunks still exist. SQLite preserves the library across restarts. Database deletion is logical and does not erase backups. Keep the single-user server on loopback and use non-sensitive PDFs. There is no authentication or PDF parser isolation.
 
 **Next work.** Extend the blind evaluation to unseen documents and more adversarial examples. Add parser resource isolation, then evaluate confidence-scored OCR, multilingual embeddings and a larger instruction model on approved test material. Exact search scales linearly. Consider a vector index once measured latency justifies it.
+
+## Conversation state
+
+[ConversationStore](../rag_core/memory.py) stores a hash of the browser key, resolved scope, conversation ID and serialized turn. The browser keeps the private key and last view in local storage. A request without a key uses a bounded in-process session instead. Conversation writes do not advance the library version or invalidate unrelated answer caches.
+
+1. Resolve the filename, document, page range and section. Acquire a process-local lock for the memory owner or temporary session.
+2. Select recent turns in that scope. An existing chat uses its own turns and the context available when it started. A new chat can refer to earlier chats. A direct recall request uses stored text and rechecks any source IDs.
+3. [Interpret the reference](../rag_core/conversation_manager.py) before routing and cache lookup. Use the resolved wording in the answer key. Ordinary PDF questions still require a fresh search or a validated exact cache hit.
+4. Verify the library version before writing. A transaction checks it again and trims the oldest entries. SQLite keeps up to 40 turns per browser key and 4,096 total in one library. Deleting a document clears saved chats in the same transaction. Clearing a browser's memory leaves other keys and all documents intact.
+
+The app assumes a single local user and one server worker. Memory IDs are bearer secrets. The transcript is readable in SQLite, and local backups or sync tools can retain copies. See [retention and API examples](conversation-memory.md).
 
 ## Request boundaries and invalidation
 

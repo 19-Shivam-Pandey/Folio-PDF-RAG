@@ -19,3 +19,12 @@ class ChatRequest(BaseModel):
     filters: SearchFilters | None = None
     question: str
     conversation_id: str | None = None
+    memory_id: str | None = None
+
+
+class MemoryRequest(BaseModel, extra="forbid", strict=True):
+    memory_id: str
+
+
+class HistoryRequest(MemoryRequest):
+    filters: SearchFilters | None = None

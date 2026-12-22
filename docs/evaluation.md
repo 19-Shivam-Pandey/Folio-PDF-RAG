@@ -1,4 +1,12 @@
-# Release evaluation, December 22
+# Evaluation
+
+## Structure-aware index and conversation memory
+
+The offline check used the default 800-token parents and 200-token children with up to 30 tokens of overlap. Five sample PDFs yielded 26 children. The service passed 24 of 24 [development cases](../evaluation/labels.json), 10 of 10 [held-out cases](../evaluation/heldout.json) and 12 of 12 [query cases](../evaluation/query_modes.py) with the fictional brief. The sets overlap. These are small regression checks, and they do not measure conversational quality in production.
+
+[Conversation tests](../tests/test_conversation_memory.py) use successive turns, separate browser keys and a reopened SQLite library. They verify that context changes retrieval only within the intended scope. [QA](QA.md) records the browser run.
+
+## Historical release evaluation, December 22
 
 **Keep 200/30 as the default.** It tied for fewest chunks and had the most accepted local Qwen selections on the development questions. The 128/20 profile had the fastest mean development retrieval in this run and merits a comparison on larger libraries. No profile showed a supported-answer advantage here.
 

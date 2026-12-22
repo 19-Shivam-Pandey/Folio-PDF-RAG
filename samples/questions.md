@@ -39,3 +39,18 @@ The full [evaluation labels](../evaluation/labels.json) include page numbers, ev
 ## Automatic extraction check
 
 Use fictional material. Save "The shipping limit is USD 72." as a UTF-8 TXT file and make a legible PNG of the same sentence. Upload each separately. Ask "What is the shipping limit?" and check the page 1 citation. Only the image should display the OCR label. Clear the first upload before testing the second. Delete the last relevant document and repeat to check that no stale citation remains. Ambiguous OCR can be inspected in the source preview.
+
+## Conversation memory check
+
+Save these fictional lines as `Activities.txt` and upload the file.
+
+```text
+Cycling is physical exercise. The benefits of cycling include improved endurance.
+The risks of cycling include fatigue. Swimming is water exercise.
+```
+
+1. Ask "What is cycling?" and select **New chat**.
+2. Ask "What are its benefits?" Expect improved endurance with the source on page 1.
+3. Ask "And the risks?" Expect fatigue. Reload and click the citation.
+4. Ask "What was my last question?" Expect "And the risks?".
+5. Open **Recent chats** and select the first chat. After **Clear memory**, ask "What are its risks?" Expect a clarification. The file remains available.

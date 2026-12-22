@@ -6,10 +6,10 @@ Follow the [Python walkthrough](docs/python-walkthrough.md) to run a two-documen
 
 ## Run on this Windows workstation
 
-Use Python 3.11 in the project root. The local weights are separate from the ZIP. The installed Python environment and cached MiniLM model were used during validation.
+Use Python 3.11 in the project root. Adjust the example path to your checkout. The local weights are separate from the ZIP. The installed Python environment and cached MiniLM model were used during validation.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\The Boys\OneDrive\Documents\Skydive\PDF-RAG'
+Set-Location -LiteralPath "$HOME\OneDrive\Documents\Skydive\PDF-RAG"
 python -m app --db rag-structure-v2.sqlite3 --port 8000
 ```
 
@@ -19,7 +19,7 @@ For the LLM demo on this workstation, run `python -m app --qwen "$HOME\Downloads
 
 ### Asking questions
 
-Questions can use ordinary wording such as ?Show me the emergency procedures? or ?What are the emergency procedures?? If a PDF contains a matching bulleted section, Folio quotes the list and cites each matching page. It can correct small spelling mistakes using words from the uploaded documents. Ambiguous spellings, unusual page layouts and paraphrases can still produce a miss. Ask a narrower question or inspect the indexed text from the document list. A greeting returns usage help.
+Try "Show me the emergency procedures" or "What are the emergency procedures?" A matching bullet section returns the list with page citations. Folio can correct small spelling mistakes using the indexed vocabulary. Ambiguous spellings and unusual layouts can still cause misses.
 
 The library is shared across questions. Check the document name on each citation. Exact list lookups skip model inference. Other queries still use embeddings and may invoke the configured model. Background loading moves cold-start work earlier. CPU time still depends on the computer and document size.
 
@@ -57,7 +57,17 @@ Folio reads a scan twice at different resolutions. Matching text containing at l
 
 Expand **Search filters** above the input. Select a document by filename and ID, a physical page interval or an exact indexed heading. The API accepts an optional nested `filters` object with `document_id`, `filename`, `page_from`, `page_to` and `section_heading`. For example, try `Search only travel.pdf, pages 2-4. What is the hotel reimbursement limit?` Duplicate names require selecting a document ID. A missing file or excluded page returns no evidence. Reset filters explicitly after deleting a selected document.
 
-**The default cache works offline.** Repeat the exact question within a chat. A cached reply skips text loading, MiniLM, keyword search, reranking and generation. The original mode remains in `X-Answer-Mode` and a separate `X-Cache` header reports `memory-hit`, `redis-hit`, `miss`, `bypass` or `invalidated`. New chats get new IDs. API clients must return the issued ID. An absent ID creates a fresh session. Follow-ups such as "What about its disadvantages?" use one recent, unambiguous subject and search the documents again. No semantic cache is enabled.
+### Conversation memory
+
+**New chat** opens a blank thread and keeps context from earlier chats in the same browser, library and search scope. Open **Library / Recent chats** to resume a thread with its citations. Refreshing the page or restarting Folio with the same database restores the active chat. Use the same browser profile, hostname and port.
+
+Try asking "What is cycling?" about a document on cycling. Select **New chat**, then ask "What are its benefits?" Folio uses the prior subject to search the document again. Ask "What was my last question?" for local recall. See the [walkthrough and API examples](docs/conversation-memory.md).
+
+![A follow-up in a new Folio chat with a source button for each answer](docs/memory.png)
+
+**Storage and deletion.** Folio saves up to 40 recent question and answer pairs per browser key in the local SQLite library. **Clear memory** deletes this browser's saved chats across filters and leaves documents intact. Deleting any document clears all saved chats in this library. A new chat alone keeps memory. On a shared machine, clear memory before leaving.
+
+**Answer cache.** An exact repeat in a thread can skip embedding, retrieval, reranking and generation. `X-Cache` reports `memory-hit`, `redis-hit`, `miss`, `bypass` or `invalidated`. `X-Answer-Mode` identifies how Folio answered. Setting `RAG_CACHE=off` disables answer caching. It does not erase saved conversations.
 
 ### Query understanding
 
@@ -65,13 +75,13 @@ English intent routing runs automatically on both `/chat` and `/ask`. The respon
 
 | Example | Behavior |
 |---|---|
-| What is cycling? Then ask "What are its benefits?" | Reuses one supported subject in the same conversation and filter scope. Asks for clarification when the subject is missing. |
+| What is cycling? Then ask "What are its benefits?" | Resolves the subject from recent chats in the same scope. Asks for clarification when the subject is missing. |
 | Compare functional and non-functional requirements | Looks up both sides independently and labels missing evidence. |
 | Summarize this document | Returns up to four cited excerpts from one document. Select a file when multiple documents are in scope. |
 | How do I reset my password? | Tries matching procedure headings and then searches passages. |
 | What is the hotel limit and when are expense claims due? | Retrieves each independent question and checks for missing parts. The limit is five questions per request. |
 
-Comparisons and summaries use local excerpts or matching bullet sections, even with hosted generation enabled. A document overview samples distinct sentences across the selected text and may omit important details. The rules handle common English phrasing and two named comparison subjects. For ambiguous follow-ups, repeat the subject. Library edits, changed filters and topic expiry can make a previous subject unavailable.
+Comparisons and summaries use local excerpts or matching bullet sections, even with hosted generation enabled. A document overview samples distinct sentences across the selected text and may omit important details. The rules handle common English phrasing and two named comparison subjects. For ambiguous follow-ups, repeat the subject. A different scope, document deletion or the retention limit can make a previous subject unavailable.
 
 The [router](rag_core/query_router.py) uses the [intent classifier](rag_core/intent_classifier.py) and [decomposer](rag_core/query_decomposer.py). The [conversation manager](rag_core/conversation_manager.py) resolves references before the answer cache lookup. The [rewriter](rag_core/query_rewriter.py) preserves constraints and can expand an acronym if its long form is unambiguous in the selected documents. The [retriever](rag_core/retriever.py), [reranker](rag_core/reranker.py) and [context validator](rag_core/context_validator.py) handle passage selection and evidence checks. Run `python -m pytest -q tests/test_query_understanding.py` for focused examples.
 
@@ -188,7 +198,9 @@ An unsupported question returns HTTP 200.
 {"answer":"I could not find the answer in the supplied documents.","sources":[],"conversation_id":"demo"}
 ```
 
-GET /documents returns an array. GET /documents/{id}/chunks returns items with chunk_id, page and text plus a total. DELETE /documents/{id} returns 204 or 404. POST /ask aliases /chat. Return the same conversation ID to reuse the exact-answer cache and resolve simple follow-ups. GET /health returns the configured provider and service status, not an inference guarantee. The schema is at /openapi.json. The interactive API documentation is disabled to avoid external scripts.
+`POST /ask` is an alias for `POST /chat`. Return `conversation_id` to stay in a thread. For persistent history supply a separate private `memory_id` and reuse it across chats. `POST /memory/history` lists matching turns and `POST /memory/clear` removes this key's history. See the [API guide](docs/conversation-memory.md) for request examples.
+
+`GET /documents` lists documents. `GET /documents/{id}/chunks` returns items and a total. `DELETE /documents/{id}` returns 204 or 404. `GET /health` reports the configured provider and service status. The API schema is available at `/openapi.json`.
 
 Errors include `code` and `detail`. Invalid, blank and encrypted PDFs return 400. Image-only PDFs require the Windows OCR runtime. There is no application cap on document count, file size, pages or extracted characters by default. The browser uploads selected PDFs one at a time. If you enable a size cap, larger uploads return 413. Set nonnegative integers in the project .env and restart the server to apply changes. Large PDFs take more time and memory to parse and index. Blank or oversized questions (over 2,000 characters) return 422. Index and embedding failures return 503. Invalid hosted provider responses return 502.
 

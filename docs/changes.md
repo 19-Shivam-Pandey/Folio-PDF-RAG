@@ -1,5 +1,14 @@
 # Release files
 
+## Conversation memory and retrieval updates
+
+- Added [persistent chat storage](../rag_core/memory.py), scoped follow-up resolution and history and clearing endpoints. The sidebar restores recent chats, including source buttons. Existing databases gain the history table when the service opens.
+- Added [query routing](../rag_core/query_router.py), intent detection, safe query rewriting, independent subquestions and evidence checks. The browser API still returns `answer`, `sources` and `conversation_id`.
+- Added [recursive parents and children](../rag_core/chunking.py). Changing from the older token index requires re-ingesting the originals. The memory update itself works with a `structure-v2` library.
+- Added [conversation examples](conversation-memory.md), a [browser screenshot](memory.png) and tests for [memory](../tests/test_conversation_memory.py), [routing](../tests/test_query_understanding.py) and [retrieval](../tests/test_parent_child.py). See [QA](QA.md) for verification.
+
+## Earlier package records
+
 All paths are relative to the project root. The assignment PDF, private configuration, local model caches and user databases are outside the ZIP. Existing upload limit settings remain supported.
 
 ## Modified for automatic routing and query planning

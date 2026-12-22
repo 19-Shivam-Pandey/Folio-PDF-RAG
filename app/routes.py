@@ -10,7 +10,7 @@ from rag_core.cache import STATUS
 from rag_core.intent_classifier import INTENT
 from rag_core.understanding import TRACE
 from .deps import get_rag
-from .schemas import ChatRequest
+from .schemas import ChatRequest, HistoryRequest, MemoryRequest
 
 router = APIRouter()
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,7 +56,8 @@ def delete_document(document_id: str, rag: RagService = Depends(get_rag)) -> Res
 @router.post("/ask", include_in_schema=False)
 def chat(payload: ChatRequest, response: Response, rag: RagService = Depends(get_rag)) -> dict:
     result = rag.ask(payload.question, payload.conversation_id,
-                     payload.filters.model_dump(exclude_none=True) if payload.filters else None)
+                     payload.filters.model_dump(exclude_none=True) if payload.filters else None,
+                     memory_id=payload.memory_id)
     response.headers["X-Cache"] = STATUS.get()
     response.headers["X-Query-Intent"] = INTENT.get()
     response.headers["X-Query-Mode"] = TRACE.get()
@@ -64,6 +65,17 @@ def chat(payload: ChatRequest, response: Response, rag: RagService = Depends(get
     if result["sources"] and rag.index.uses_ocr(result["sources"]):
         response.headers["X-Source-Text"] = "ocr"
     return result
+
+
+@router.post("/memory/history")
+def history(payload: HistoryRequest, rag: RagService = Depends(get_rag)) -> list[dict]:
+    return rag.history(payload.memory_id, payload.filters.model_dump(exclude_none=True) if payload.filters else None)
+
+
+@router.post("/memory/clear", status_code=204)
+def clear_memory(payload: MemoryRequest, rag: RagService = Depends(get_rag)) -> Response:
+    rag.clear_memory(payload.memory_id)
+    return Response(status_code=204)
 
 
 @router.get("/health")

@@ -11,6 +11,9 @@ Folio recognizes headings per page and recursively splits oversized sections by 
 ## Retrieval strategy
 **Hybrid by default:** dense cosine search (cutoff 0.28, depth ≥ 2×top_k) runs in parallel with SQLite FTS5/BM25 (Porter-stemmed, stopwords filtered), and the two rankings are merged with **Reciprocal Rank Fusion (k=60)** before cross-encoder reranking to the final 4 passages. The keyword leg catches exact identifiers and rare terms whose cosine score sits below the cutoff; the dense leg catches paraphrases. Query typos are corrected (single-edit fuzzy match against the document vocabulary, guarded by unique-closest, first-letter and polarity checks) *before* retrieval so misspelled questions still hit.
 
+## Conversation memory
+Browser clients send a random memory key and a separate thread ID. A bounded SQLite history keeps recent turns across restarts. The resolver can fill in a subject, compare two recent topics, repeat a prior answer or identify a numbered item in a previous list. A document follow-up still needs evidence from the current search scope. Local recall reads saved exchanges directly. The [memory guide](docs/conversation-memory.md) covers retention, clearing and API use.
+
 ## Grounding
 Every claim must come from retrieved text. Extractive mode only emits sentences that pass a deterministic term gate (offline) or a reranker-thresholded semantic check, and hosted models in that mode may return *only* exactly the verified sentence set. Generative mode (`RAG_ANSWER_STYLE=generative`) lets the hosted model write free text but requires `[n]` citations; the server maps citations to stored chunks, rejects uncited output, and returns an abstention when the context lacks the answer. Quote text is filtered for prompt-injection patterns, and cross-document conflicts are surfaced rather than silently merged.
 

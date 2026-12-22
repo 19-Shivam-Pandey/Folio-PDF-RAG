@@ -8,7 +8,8 @@ from .cache import AnswerCache, STATUS
 
 from .answers import MODE, UNKNOWN, answer, excerpt_answer, section_answer, section_query
 from .context_validator import highlights
-from .conversation_manager import GREETING, grounded_subject, resolve_followup
+from .conversation_manager import GREETING, active_turns, grounded_subject, interpret
+from .memory import ConversationStore, owner_key
 from .intent_classifier import INTENT
 from .query_decomposer import clauses
 from .query_rewriter import definitions, expand_glossary, normalize_question
@@ -53,6 +54,7 @@ class RagService:
         with operation("open"):
             self.index = Index(self.settings.db, self.settings.model,
                                self.settings.chunk_profile)
+            self.memory = ConversationStore(self.index)
 
     def ingest(self, filename: str, data: bytes, content_type: str | None = None) -> dict:
         with operation("ingest"):
@@ -193,7 +195,25 @@ class RagService:
         MODE.set("partial")
         return "\n".join(lines), refs
 
-    def ask(self, question: str, conversation_id: str | None = None, filters=None) -> dict:
+    def _lane(self, key):
+        return self.cache.lanes[int(key[-2:], 16) % len(self.cache.lanes)]
+
+    def history(self, memory_id, filters=None):
+        with operation("history"):
+            owner = owner_key(memory_id)
+            _, scope = resolve("history", filters, self.index)
+            with self._lane(owner):
+                turns = self.memory.history(owner, scope)
+                return [{k: v for k, v in turn.items() if k != "subject"}
+                        for turn in reversed(turns)]
+
+    def clear_memory(self, memory_id):
+        with operation("clear_memory"):
+            owner = owner_key(memory_id)
+            with self._lane(owner):
+                self.memory.clear(owner)
+
+    def ask(self, question: str, conversation_id: str | None = None, filters=None, *, memory_id=None) -> dict:
         MODE.set("unknown")
         STATUS.set("bypass")
         TRACE.set("bypass")
@@ -205,47 +225,68 @@ class RagService:
                     not isinstance(conversation_id, str) or not conversation_id.strip()
                     or len(conversation_id) > 128 or not conversation_id.isprintable()):
                 raise RagError(422, "invalid_input", "Invalid conversation ID (maximum 128 characters).")
-            question = GREETING.sub("", " ".join(question.split()))
+            owner = owner_key(memory_id) if memory_id is not None else None
             session = conversation_id or uuid4().hex
-            if not question:
-                INTENT.set("help")
-                MODE.set("help")
-                return {"answer": HELP,
-                        "sources": [], "conversation_id": session}
+            raw = question.strip()
+            question = GREETING.sub("", " ".join(raw.split()))
             version = self.index.version()
-            question, scope = resolve(question, filters, self.index)
+            question, scope = resolve(question or "help", filters, self.index)
             index = self.index.scoped(scope)
-            session_key = self.cache.key(version, session, scope, self.settings)
-            # Serialize topic resolution with updates for the same conversation and scope.
-            with self.cache.lanes[int(session_key[-2:], 16) % len(self.cache.lanes)]:
-                question, followup = resolve_followup(question, self.cache.topic(session_key))
-                if not question:
+            session_key = self.cache.key(version, owner, session, scope, self.settings)
+            with self._lane(owner or session_key):
+                history = self.memory.history(owner, scope) if owner else self.cache.recent(session_key)
+                turns = active_turns(history, session)
+                resolved, retained, recall = interpret(question, turns)
+                write_key = None
+                if recall is not None:
+                    INTENT.set("memory")
+                    MODE.set("memory")
+                    text, sources = recall
+                elif not resolved:
                     INTENT.set("clarify")
                     MODE.set("clarify")
-                    return {"answer": "Which subject do you mean?", "sources": [], "conversation_id": session}
-                decision = route(question)
-                INTENT.set(decision.intent)
-                if decision.intent in {"help", "clarify"}:
-                    MODE.set(decision.intent)
-                    return {"answer": decision.clarification or HELP,
-                            "sources": [], "conversation_id": session}
-                key = self.cache.key(session_key, question)
-                cached = self.cache.get(key)
-                if cached:
-                    text, sources, mode = cached
-                    MODE.set(mode)
+                    text, sources = "Which subject do you mean?", []
                 else:
-                    text, sources = self._uncached(index, question, key, decision)
+                    decision = route(resolved)
+                    INTENT.set(decision.intent)
+                    if decision.intent in {"help", "clarify"}:
+                        MODE.set(decision.intent)
+                        text, sources = decision.clarification or HELP, []
+                    else:
+                        text, sources, write_key = self._answered(index, resolved, session_key, decision)
                 if (sources and not index.still_indexed(sources)) or version != index.version():
-                    MODE.set("unknown")
-                    STATUS.set("invalidated")
-                    text, sources = UNKNOWN, []
-                elif not cached:
-                    self.cache.put(key, text, sources, MODE.get())
-                if not followup:
-                    subject = grounded_subject(question, sources, decision.intent)
-                    self.cache.remember(session_key, subject)
+                    return self._invalidated(session)
+                subject = retained or grounded_subject(resolved, sources, INTENT.get(), MODE.get())
+                turn = dict(question=raw, answer=text, sources=sources, subject=subject, mode=MODE.get())
+                if owner and sources:
+                    turn["ocr"] = index.uses_ocr(sources)
+                if owner:
+                    if not self.memory.append(owner, scope, session, version, turn):
+                        return self._invalidated(session)
+                else:
+                    self.cache.remember(session_key, dict(turn, conversation_id=session,
+                                                         sources=[dict(s) for s in sources]))
+                if write_key is not None:
+                    self.cache.put(write_key, text, sources, MODE.get())
                 return {"answer": text, "sources": sources, "conversation_id": session}
+
+    @staticmethod
+    def _invalidated(session):
+        MODE.set("unknown")
+        STATUS.set("invalidated")
+        return {"answer": UNKNOWN, "sources": [], "conversation_id": session}
+
+    def _answered(self, index, question, session_key, decision):
+        # The resolved question is part of the key, so identical pronouns referring
+        # to different subjects cannot reuse each other's answers.
+        key = self.cache.key(session_key, question)
+        cached = self.cache.get(key)
+        if cached:
+            text, sources, mode = cached
+            MODE.set(mode)
+            return text, sources, None
+        text, sources = self._uncached(index, question, key, decision)
+        return text, sources, key
 
     def _overview(self, index, decision, pages, tokenizer):
         """Use scoped excerpts, keeping comparison sides independent and in order."""

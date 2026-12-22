@@ -95,14 +95,18 @@ class AnswerCache:
             signed = hmac.digest(self.secret, key + payload, "sha256") + payload
             self.remote(b"SET", key, signed, b"EX", str(self.ttl).encode())
 
-    def topic(self, key):
+    def recent(self, key):
         with self.lock:
-            expires, text = self.topics.get(key, (0, ""))
-            return text if expires > monotonic() else ""
+            expires, turns = self.topics.get(key, (0, ()))
+            return turns if expires > monotonic() else ()
 
-    def remember(self, key, subject):
+    def remember(self, key, turn):
+        """Short-lived session context for clients without a persistent memory ID."""
+        previous = self.recent(key)
+        if len(turn["answer"]) > 16000:
+            turn = {**turn, "answer": "This answer was too long to save.", "sources": [], "mode": "omitted"}
         with self.lock:
-            self.topics[key] = (monotonic() + self.ttl, subject)
+            self.topics[key] = (monotonic() + self.ttl, (turn, *previous[:7]))
             self.topics.move_to_end(key)
             if len(self.topics) > 128:
                 self.topics.popitem(last=False)

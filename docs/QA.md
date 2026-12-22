@@ -1,5 +1,15 @@
 # QA record
 
+## Conversation memory and parent retrieval
+
+The Windows Python 3.11 run passed **169 tests** with the cached cross-encoder and local Qwen enabled. The optional live Windows OCR test was skipped. No hosted provider or live Redis was required.
+
+- The [memory suite](../tests/test_conversation_memory.py) covers cross-chat references, thread switching, restart, comparison, previous list items, scope and browser-key isolation, bounded retention, clearing and deletion. It checks that direct recall makes no inference call and that missing evidence stays unsupported.
+- Playwright exercised a fresh Chromium profile and a temporary offline server with fictional text. A new chat reused the previous subject. Reload restored both turns, the citation opened its highlighted passage, and restarting the server preserved recall. A changed filter isolated history. The mobile drawer reopened the original chat. After clearing and reloading, an unresolved reference prompted for a subject.
+- [Screenshot of the restored thread](memory.png). Run `python -m pytest -q tests/test_conversation_memory.py tests/test_query_understanding.py tests/test_parent_child.py` for the focused service checks. Browser testing is separate.
+
+## Historical QA
+
 ## Automatic routing and query planning
 
 **122 passed, 0 skipped, 0 failed in 74.26 seconds with weak planning and the real local models enabled.** Checked release source links, configuration and source ranges for 221 named Python definitions in 32 Python files. All test databases and synthetic images were isolated from the live library. No hosted provider or new installation was used.

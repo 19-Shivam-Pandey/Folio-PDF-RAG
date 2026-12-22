@@ -46,6 +46,11 @@
     <div class="heading"><h3>Documents <span id="count">0</span></h3><button id="retry" class="text-btn" hidden>Retry</button></div>
     <div id="doc-list"></div>
     <button id="sample-side" class="sample text-btn" hidden><svg class="ico" aria-hidden="true"><use href="#layers"/></svg>Load sample PDFs</button>
+    <section id="memory" aria-label="Conversation memory">
+      <div class="heading"><h3>Recent chats</h3><button class="text-btn" id="forget">Clear memory</button></div>
+      <div id="recent"></div>
+      <small id="memory-note">New chats can use earlier topics with the same search filters. Up to 40 exchanges are saved locally.</small>
+    </section>
     <p id="privacy"><svg class="ico" aria-hidden="true"><use href="#shield"/></svg><span id="privacy-text">Text is read directly. Images use local OCR.</span></p>
   </aside>
   <main>

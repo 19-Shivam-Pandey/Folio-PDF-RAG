@@ -10,7 +10,30 @@ const suggestions = [
 const media = matchMedia('(max-width: 800px)');
 let documents = [];
 let busy = false;
+const MEMORY_KEY = 'folio.memory.v1';
+const ACTIVE_KEY = 'folio.active.v1';
+let memoryId = null;
 let conversation = null;
+let recent = [];
+try {
+  memoryId = localStorage.getItem(MEMORY_KEY);
+  if (!/^[a-f0-9]{32}$/.test(memoryId || '')) {
+    memoryId = crypto.randomUUID().replaceAll('-', '');
+    localStorage.setItem(MEMORY_KEY, memoryId);
+  }
+} catch {
+  memoryId = null;
+  $('memory-note').textContent = 'Browser storage is unavailable. Memory lasts for this chat only.';
+  $('forget').hidden = true;
+}
+
+function rememberView() {
+  if (!memoryId) return;
+  try {
+    localStorage.setItem(ACTIVE_KEY, JSON.stringify({conversation, filters:searchFilters()}));
+  } catch { /* The current tab can still use the server's history. */ }
+}
+
 let noticeTimer;
 
 function el(tag, className, text) {
@@ -55,7 +78,7 @@ $('dismiss').onclick = () => notify('');
 
 function lock(state) {
   busy = state;
-  for (const control of document.querySelectorAll('.pick,.remove,.sample,.prompt,#reset,#retry')) {
+  for (const control of document.querySelectorAll('.pick,.remove,.sample,.prompt,#reset,#retry,#forget,#recent button,.filters input,.filters select,#filter-clear')) {
     control.disabled = state;
   }
   $('submit').disabled = state || !$('question').value.trim() || !documents.length;
@@ -163,6 +186,17 @@ async function start() {
     $('privacy-text').textContent = local ? 'The app processes files and questions locally.' :
       'Questions and excerpts are sent to the configured AI provider.';
     await sync();
+    if (memoryId) {
+      let view;
+      try { view = JSON.parse(localStorage.getItem(ACTIVE_KEY)); } catch { /* First visit. */ }
+      const filters = view?.filters || {};
+      $('filter-doc').value = filters.document_id || '';
+      $('filter-start').value = filters.page_from || '';
+      $('filter-end').value = filters.page_to || '';
+      $('filter-section').value = filters.section_heading || '';
+      updateScope();
+      await refreshHistory(view?.conversation || null);
+    }
   } catch (err) {
     $('status').className = '';
     $('status').textContent = 'Unavailable';
@@ -218,13 +252,14 @@ function confirmDelete(doc) {
       await request('/documents/' + encodeURIComponent(doc.document_id), {method:'DELETE'});
       documents = documents.filter(d => d.document_id !== doc.document_id);
       render();
+      recent = [];
       reset();
-      notify('Document removed and chat cleared.');
+      notify('Document removed and saved chats cleared.');
     } catch (err) {
       notify(err.message,'error');
     } finally { lock(false); }
   }));
-  wrap.append(el('p','', 'Remove ' + doc.filename + ' and all its indexed text? This also clears the current chat.'), buttons);
+  wrap.append(el('p','', 'Remove ' + doc.filename + ' and all its indexed text? This clears all saved chats in this library.'), buttons);
   dialog('Delete document?',wrap);
 }
 async function upload(files, sample = false) {
@@ -272,6 +307,8 @@ $('drop').ondrop = e => {
 
 function reset() {
   conversation = null;
+  rememberView();
+  renderHistory();
   $('chat').replaceChildren();
   $('chat').hidden = true;
   $('welcome').hidden = false;
@@ -280,7 +317,10 @@ function reset() {
   lock(busy);
   if (!busy && documents.length) $('question').focus();
 }
-$('reset').onclick = reset;
+$('reset').onclick = () => {
+  reset();
+  if (recent.length) notify('New chat. Earlier topics are available with these filters.');
+};
 function bottom() { $('scroll').scrollTop = $('scroll').scrollHeight; }
 function searchFilters() {
   const filters = {};
@@ -297,15 +337,97 @@ function updateScope() {
     count ? 'Searching ' + count + (count === 1 ? ' document' : ' documents') : 'No documents indexed';
 }
 $('filter-panel').oninput = updateScope;
+$('filter-panel').onchange = () => refreshHistory(conversation);
 $('filter-clear').onclick = () => {
   for (const field of document.querySelectorAll('.filters input,.filters select')) field.value = '';
   updateScope();
+  refreshHistory(conversation);
 };
-async function ask(question) {
-  for (const field of document.querySelectorAll('.filters input')) if (!field.reportValidity()) return;
-  if (busy || !question || !documents.length) return;
-  lock(true);
-  notify('');
+
+function memoryRequest(action, data = {}) {
+  return request('/memory/' + action, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({memory_id:memoryId, ...data})
+  });
+}
+
+function renderHistory() {
+  const threads = new Map();
+  for (const turn of recent) {
+    const id = turn.conversation_id;
+    const label = threads.get(id) || turn.question;
+    threads.delete(id);
+    threads.set(id, label);
+  }
+  $('recent').replaceChildren();
+  for (const [id, label] of [...threads].reverse()) {
+    const item = button('', label, () => {
+      drawer(false);
+      showChat(id);
+    });
+    item.title = label;
+    item.setAttribute('aria-current', String(id === conversation));
+    $('recent').append(item);
+  }
+}
+
+function showChat(id) {
+  const turns = recent.filter(turn => turn.conversation_id === id);
+  conversation = turns.length ? id : null;
+  $('chat').replaceChildren();
+  $('welcome').hidden = !!conversation;
+  $('chat').hidden = !conversation;
+  for (const turn of turns) {
+    const {answer, body} = appendQuestion(turn.question);
+    displayAnswer(answer, body, turn, turn.mode, false, turn.ocr);
+  }
+  renderHistory();
+  rememberView();
+  bottom();
+}
+
+async function refreshHistory(id) {
+  if (!memoryId) return;
+  const filters = searchFilters();
+  if (!document.querySelector('.filters input:invalid')) {
+    lock(true);
+    try {
+      recent = await (await memoryRequest('history', {filters})).json();
+      showChat(id);
+    } catch (err) {
+      recent = [];
+      showChat(null);
+      notify('Could not restore chats. ' + err.message, 'error');
+    } finally { lock(false); }
+  }
+}
+
+$('forget').onclick = () => {
+  const wrap = el('div');
+  const buttons = el('div','dialog-actions');
+  buttons.append(button('outline','Cancel',() => $('modal').close()), button('danger','Clear memory',async () => {
+    $('modal').close();
+    lock(true);
+    try {
+      await memoryRequest('clear');
+      recent = [];
+      reset();
+      localStorage.setItem('folio.cleared', String(Date.now()));
+      notify('Saved chats cleared. Your documents are unchanged.');
+    } catch (err) { notify(err.message,'error'); }
+    finally { lock(false); }
+  }));
+  wrap.append(el('p','', 'Delete all saved chats for this browser in this library, across all search filters?'),buttons);
+  dialog('Clear conversation memory?', wrap);
+};
+window.addEventListener('storage', event => {
+  if (event.key === 'folio.cleared') {
+    recent = [];
+    reset();
+  }
+});
+
+function appendQuestion(question) {
   $('welcome').hidden = true;
   const log = $('chat');
   log.hidden = false;
@@ -315,42 +437,61 @@ async function ask(question) {
   const body = el('p','thinking','Finding evidence…');
   answer.append(el('div','speaker','Folio'),body);
   log.append(input,answer);
+  return {answer, body};
+}
+
+function displayAnswer(answer, body, result, mode, cached, ocr) {
+  const labels = {'local-qwen':'Qwen verified', 'extractive-fallback':'Extractive fallback',
+    'provider-error-fallback':'Model unavailable / extractive fallback',
+    'semantic-extractive':'Semantic match', 'extractive':'Extractive', 'unknown':'Insufficient evidence',
+    'section':'PDF section', 'help':'Help', 'memory':'Chat memory', 'clarify':'Clarification'};
+  if (mode) answer.querySelector('.speaker').textContent = 'Folio / ' + (labels[mode] || mode);
+  if (cached) {
+    answer.querySelector('.speaker').textContent += ' / cached';
+  }
+  if (ocr) {
+    answer.querySelector('.speaker').textContent += ' / OCR';
+    answer.append(el('small','','Check scanned text against the original image.'));
+  }
+  body.className = '';
+  body.textContent = result.answer;
+  const sources = el('div','source-row');
+  for (const ref of result.sources) {
+    const samePage = result.sources.filter(s => s.document_id === ref.document_id && s.page === ref.page);
+    const suffix = samePage.length > 1 ? ' \u00b7 chunk ' + ref.chunk_id : '';
+    const btn = button('outline',ref.document + ' · p. ' + ref.page + suffix,
+      () => preview(ref.document_id,ref.document,ref.chunk_id));
+    btn.prepend(icon('file'));
+    btn.title = 'View indexed passage ' + ref.chunk_id;
+    sources.append(btn);
+  }
+  if (result.sources.length) answer.append(sources);
+}
+
+async function ask(question) {
+  for (const field of document.querySelectorAll('.filters input')) if (!field.reportValidity()) return;
+  if (busy || !question || !documents.length) return;
+  lock(true);
+  notify('');
+  const {answer, body} = appendQuestion(question);
   bottom();
   $('question').value = '';
   $('question').style.height = '';
   try {
     const response = await request('/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question, conversation_id:conversation, filters:searchFilters()})
+      body:JSON.stringify({question, conversation_id:conversation, memory_id:memoryId, filters:searchFilters()})
     });
     const result = await response.json();
     const mode = response.headers.get('X-Answer-Mode');
-    const labels = {'local-qwen':'Qwen verified', 'extractive-fallback':'Extractive fallback',
-      'provider-error-fallback':'Model unavailable / extractive fallback',
-      'semantic-extractive':'Semantic match', 'extractive':'Extractive', 'unknown':'Insufficient evidence',
-      'section':'PDF section', 'help':'Help'};
-    if (mode) answer.querySelector('.speaker').textContent = 'Folio / ' + (labels[mode] || mode);
-    if (response.headers.get('X-Cache')?.endsWith('-hit')) {
-      answer.querySelector('.speaker').textContent += ' / cached';
-    }
-    if (response.headers.get('X-Source-Text') === 'ocr') {
-      answer.querySelector('.speaker').textContent += ' / OCR';
-      answer.append(el('small','','Check scanned text against the original image.'));
-    }
+    const ocr = response.headers.get('X-Source-Text') === 'ocr';
+    displayAnswer(answer, body, result, mode, response.headers.get('X-Cache')?.endsWith('-hit'), ocr);
     conversation = result.conversation_id;
-    body.className = '';
-    body.textContent = result.answer;
-    const sources = el('div','source-row');
-    for (const ref of result.sources) {
-      const samePage = result.sources.filter(s => s.document_id === ref.document_id && s.page === ref.page);
-      const suffix = samePage.length > 1 ? ' \u00b7 chunk ' + ref.chunk_id : '';
-      const btn = button('outline',ref.document + ' · p. ' + ref.page + suffix,
-        () => preview(ref.document_id,ref.document,ref.chunk_id));
-      btn.prepend(icon('file'));
-      btn.title = 'View indexed passage ' + ref.chunk_id;
-      sources.append(btn);
+    if (memoryId) {
+      recent = [...recent, {...result, question, mode, ocr}].slice(-40);
+      renderHistory();
+      rememberView();
     }
-    if (result.sources.length) answer.append(sources);
   } catch (err) {
     body.className = '';
     body.textContent = 'Could not answer. ' + err.message;

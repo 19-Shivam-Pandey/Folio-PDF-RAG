@@ -33,6 +33,7 @@ UPLOAD TIME
 
 ASK TIME
   Question
+    -> resolve references in the current search scope or answer a recall request locally
     → fix spelling mistakes (fuzzy correction against your documents)
     → embed the question
     → HYBRID RETRIEVAL:
@@ -149,7 +150,15 @@ python -m pytest tests/ -q
 
 ---
 
-## 5. API Endpoints
+## 5. Continue a chat
+
+Use **Recent chats** in the library to reopen earlier questions and their source buttons. **New chat** starts a separate thread that can refer to earlier topics. Try "What was my last question?" or ask about the second item after a bulleted list.
+
+Restart with the same SQLite path, browser profile and URL. Changing from `localhost` to `127.0.0.1` or switching ports changes the browser storage. Use the same document, page and section filters to see matching history. Up to 40 exchanges are saved per browser key. **Clear memory** removes saved chats for this key across all filters. Deleting a document clears all saved chats for the library.
+
+See [conversation memory](docs/conversation-memory.md) for a reproducible example.
+
+## 6. API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -158,16 +167,18 @@ python -m pytest tests/ -q
 | GET | `/documents/{id}/chunks` | view indexed chunks |
 | DELETE | `/documents/{id}` | remove a document |
 | POST | `/chat` | ask a question `{"question": "..."}` |
+| POST | `/memory/history` | retrieve saved exchanges for a private `memory_id` and optional filters |
+| POST | `/memory/clear` | erase that key's saved chats for this database |
 | GET | `/health` | status, provider, retrieval mode, answer style |
 
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | `Invalid RAG configuration` | your `.env` has a bad value — compare with `.env.example` |
-| `reindex_required` | chunk settings changed; upload PDFs to a fresh `.env`/DB |
+| `reindex_required` | Upload originals into a fresh SQLite library after changing chunk settings. |
 | Answers say "could not find" | question may genuinely be absent; try rephrasing |
 | API 401/403 | wrong/expired `RAG_API_KEY` |
 | Want answers without any key | set `RAG_PROVIDER=offline` |

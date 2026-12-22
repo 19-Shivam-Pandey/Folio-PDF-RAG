@@ -52,6 +52,12 @@ h3{display:flex;align-items:center;gap:8px}
 .open-doc b{font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
 .remove:hover:enabled{color:#922f27;background:#f5e5db}
 #sample-side{align-self:flex-start;padding-left:0}
+#memory{border-top:1px solid var(--border);padding-top:12px}
+#recent{max-height:24vh;overflow:auto;margin:6px 0}
+#recent button{display:block;width:100%;text-align:left;font-size:13px;font-weight:450;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 10px}
+#recent button:hover,#recent button[aria-current="true"]{background:#e2eadf;color:var(--green)}
+#memory-note{display:block;line-height:1.55}
+#forget{font-weight:500}
 #privacy{margin-top:auto;padding-top:18px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);gap:9px;align-items:flex-start}
 main{position:relative}
 .scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:24px var(--pad);display:flex;flex-direction:column}
