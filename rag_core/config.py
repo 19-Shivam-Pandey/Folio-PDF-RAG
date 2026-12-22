@@ -49,6 +49,11 @@ class Settings:
     redis_port: int = 6379
     query_mode: str = 'off'
     answer_style: str = "extractive"
+    parent_size: int = 800
+
+    @property
+    def chunk_profile(self):
+        return f"structure-v2:{self.parent_size}:{self.chunk_size}:{self.chunk_overlap}"
 
     @property
     def max_bytes(self):
@@ -68,6 +73,9 @@ class Settings:
             model = get("RAG_EMBED_MODEL", DEFAULT_MODEL)
             from .chunking import validate
             validate(model, size, overlap)
+            parent = int(get("RAG_PARENT_SIZE", "800"))
+            if not size <= parent <= 4096:
+                raise RagError(422, "invalid_input", "Parent size must be between the child size and 4096.")
             pages = int(get("RAG_MAX_PAGES", "0"))
             chars = int(get("RAG_MAX_CHARS", "0"))
             file_mb = int(get("RAG_MAX_FILE_MB", "0"))
@@ -129,6 +137,6 @@ class Settings:
                        base, key, preload == "true", pages, chars, file_mb, size, overlap, retrieval, reranker, context == 'true',
                        ocr == 'windows' or (ocr == 'auto' and os.name == 'nt'),
                        timeout, fallback, get("RAG_LOCAL_MODEL"), cache, ttl, port, query_mode,
-                       answer_style)
+                       answer_style, parent)
         except (ValueError, OSError, UnicodeError):
             raise RagError(422, "invalid_input", "Invalid RAG configuration. Check .env.") from None

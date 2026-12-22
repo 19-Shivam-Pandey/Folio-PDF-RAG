@@ -5,7 +5,7 @@ from pathlib import PureWindowsPath
 
 from pypdf import PdfReader
 
-from .chunking import chunks, page_chunks
+from .chunking import chunks, page_parents
 from .config import DEFAULT_MODEL, RagError
 
 MAX_BYTES = 0  # No cap by default. Per-service settings can opt into a limit.
@@ -16,7 +16,7 @@ class InvalidPDF(ValueError):
 
 
 def extract(name, mime, data, *, max_pages=0, max_chars=0, size=200, overlap=30,
-            model=DEFAULT_MODEL, details=None, scans=None):
+            model=DEFAULT_MODEL, details=None, scans=None, parents=None, parent_size=800):
     name = PureWindowsPath(name or "").name
     if isinstance(mime, str):
         mime = mime.partition(";")[0].strip().lower()
@@ -32,12 +32,16 @@ def extract(name, mime, data, *, max_pages=0, max_chars=0, size=200, overlap=30,
             raise InvalidPDF(f"Limit exceeded: {max_chars:,} extracted characters.")
         if not re.search(r"[^\W_]", body):
             return
-        for i, (passage, tokens, title) in enumerate(page_chunks(body, size, overlap, model)):
-            if metadata is not None:
-                scans[len(passages)] = metadata if not i else {**metadata, "lines": []}
-            passages.append((page, passage))
-            if details is not None:
-                details.append((tokens, title))
+        first = len(passages)
+        for parent in page_parents(body, size, overlap, model, parent_size):
+            if parents is not None:
+                parents.append((page, parent))
+            for child in parent.children:
+                if metadata is not None:
+                    scans[len(passages)] = metadata if len(passages) == first else {**metadata, "lines": []}
+                passages.append((page, parent.text[child.start:child.end]))
+                if details is not None:
+                    details.append((child.tokens, parent.title))
 
     def append_scan(page, result):
         from itertools import groupby

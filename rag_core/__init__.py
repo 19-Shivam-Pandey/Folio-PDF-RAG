@@ -1,23 +1,30 @@
 """Public synchronous service for the PDF question-answering application."""
 import logging
-import re
 import sqlite3
 from contextlib import contextmanager
 from uuid import uuid4
 from time import perf_counter
 from .cache import AnswerCache, STATUS
 
-from .answers import MODE, UNKNOWN, answer, clauses, normalize_question, section_answer, section_query
+from .answers import MODE, UNKNOWN, answer, excerpt_answer, section_answer, section_query
+from .context_validator import highlights
+from .conversation_manager import GREETING, grounded_subject, resolve_followup
+from .intent_classifier import INTENT
+from .query_decomposer import clauses
+from .query_rewriter import definitions, expand_glossary, normalize_question
+from .query_router import route, section_targets
 from .scope import resolve
 from .config import RagError, Settings
 from .embeddings import Encoder
-from .retrieval import Reranker, retrieve, fuse
+from .reranker import Reranker
+from .retriever import retrieve, fuse
 from .understanding import TRACE, plan
 from .index_store import Index, IndexFailure
 from .ingest import MAX_BYTES, InvalidPDF, extract
 
 __all__ = ["RagService", "RagError", "MAX_BYTES"]
 log = logging.getLogger(__name__)
+HELP = "Hi! Ask me about your PDFs, compare two topics or summarize a document."
 
 
 @contextmanager
@@ -45,7 +52,7 @@ class RagService:
         self.reranker = Reranker(self.settings.reranker)
         with operation("open"):
             self.index = Index(self.settings.db, self.settings.model,
-                               f"token-v1:{self.settings.chunk_size}:{self.settings.chunk_overlap}")
+                               self.settings.chunk_profile)
 
     def ingest(self, filename: str, data: bytes, content_type: str | None = None) -> dict:
         with operation("ingest"):
@@ -53,17 +60,18 @@ class RagService:
                 raise RagError(400, "invalid_pdf", "Supply a filename and bytes.")
             if self.settings.max_bytes and len(data) > self.settings.max_bytes:
                 raise RagError(413, "too_large", f"Maximum file size is {self.settings.max_file_mb} MiB.")
-            details = []
+            parents, details = [], []
             scans = {} if self.settings.ocr else None
             try:
                 name, count, passages = extract(
                     filename, content_type, data, max_pages=self.settings.max_pages,
                     max_chars=self.settings.max_chars, size=self.settings.chunk_size,
-                    overlap=self.settings.chunk_overlap, model=self.settings.model, details=details, scans=scans)
+                    overlap=self.settings.chunk_overlap, model=self.settings.model, details=details, scans=scans,
+                    parents=parents, parent_size=self.settings.parent_size)
             except InvalidPDF as exc:
                 raise RagError(400, "invalid_pdf", str(exc)) from None
             vectors = self.encoder.encode([text for _, text in passages])
-            doc = self.index.add(name, count, passages, vectors, details, scans)
+            doc = self.index.add(name, count, passages, vectors, details, scans, parents)
             self.cache.clear()
             return doc
 
@@ -108,13 +116,14 @@ class RagService:
             hits.extend(row for row in rankings[part][:1] if row not in hits)
         if self.settings.context and hits:
             hits.extend(index.neighbors(hits))
+        hits = index.expand_parents(hits)
         result = answer(self.settings, original, hits, self.reranker)
         if not result[1] and original != normalized:
             result = answer(self.settings, normalized, hits, self.reranker)
         if not result[1] and proposal.glossary_query:
             result = answer(self.settings, proposal.glossary_query, hits, self.reranker)
         if not result[1] and proposal.sub_questions:
-            return self._partial(proposal.sub_questions, [rankings[q] for q in proposal.sub_questions])
+            return self._partial(index, proposal.sub_questions, [rankings[q] for q in proposal.sub_questions])
         return result
 
     def _search(self, index, original, normalized, pages, key):
@@ -125,7 +134,7 @@ class RagService:
         if self.settings.query_mode == "always":
             return self._planned(index, original, normalized, pages, key)
         vectors = self.encoder.encode(parts)
-        lists = [retrieve(index, self.settings, self.reranker, part, vec, part)
+        lists = [retrieve(index, self.settings, self.reranker, part, vec, original if len(parts) == 1 else part)
                  for part, vec in zip(parts, vectors)]
         rankings = dict(zip(parts, lists))
         hits = {}
@@ -133,7 +142,8 @@ class RagService:
             for rows in lists:
                 if rank < len(rows):
                     hits[rows[rank]["chunk_id"]] = rows[rank]
-        result = answer(self.settings, original, list(hits.values()), self.reranker)
+        context = index.expand_parents(list(hits.values()))
+        result = answer(self.settings, original, context, self.reranker)
         if result[1]:
             return result
         if original != normalized:
@@ -144,7 +154,8 @@ class RagService:
                                                 normalized, query, original)
                 for row in rankings[normalized]:
                     hits[row["chunk_id"]] = row
-            result = answer(self.settings, normalized, list(hits.values()), self.reranker)
+                context = index.expand_parents(list(hits.values()))
+            result = answer(self.settings, normalized, context, self.reranker)
             if result[1]:
                 return result
         if (self.settings.query_mode == "weak" and self.settings.provider in {"offline", "local"}
@@ -152,19 +163,29 @@ class RagService:
             result = self._planned(index, original, normalized, pages, key, rankings)
             if result[1]:
                 return result
+        else:
+            expanded = expand_glossary(normalized, definitions(original, pages))
+            if expanded != normalized:
+                vector = self.encoder.encode([expanded])[0]
+                rows = retrieve(index, self.settings, self.reranker, expanded, vector, original)
+                context = index.expand_parents(fuse(list(hits.values()), rows))
+                result = answer(self.settings, expanded, context, self.reranker)
+                if result[1]:
+                    return result
         if len(parts) == 1:
             if self.settings.context and hits:
                 adjacent = list(index.neighbors(list(hits.values())))
                 if adjacent:
-                    return answer(self.settings, original, list(hits.values()) + adjacent, self.reranker)
+                    context = index.expand_parents(list(hits.values()) + adjacent)
+                    return answer(self.settings, original, context, self.reranker)
             return result
-        return self._partial(parts, lists)
+        return self._partial(index, parts, lists)
 
-    def _partial(self, parts, lists):
+    def _partial(self, index, parts, lists):
         """Return citations for supported clauses and identify missing parts."""
         lines, refs = [], []
         for i, (part, rows) in enumerate(zip(parts, lists), 1):
-            line, sources = answer(self.settings, part, rows, self.reranker)
+            line, sources = answer(self.settings, part, index.expand_parents(rows), self.reranker)
             lines.append(line if sources else f"Part {i}. {UNKNOWN}")
             refs.extend(s for s in sources if s not in refs)
         if not refs:
@@ -176,6 +197,7 @@ class RagService:
         MODE.set("unknown")
         STATUS.set("bypass")
         TRACE.set("bypass")
+        INTENT.set("fact")
         with operation("ask"):
             if not isinstance(question, str) or not question.strip() or len(question) > 2000:
                 raise RagError(422, "invalid_input", "Supply a question of 1 to 2000 characters.")
@@ -183,35 +205,37 @@ class RagService:
                     not isinstance(conversation_id, str) or not conversation_id.strip()
                     or len(conversation_id) > 128 or not conversation_id.isprintable()):
                 raise RagError(422, "invalid_input", "Invalid conversation ID (maximum 128 characters).")
-            question = question.strip()
-            # Handle informal greetings without consuming a following PDF question.
-            question = re.sub(
-                r"^(?:h+i+|h+e+l+o+|h+e+y+|good\s+(?:morning|afternoon|evening))"
-                r"(?:\s+(?:there|folio))?(?=$|[\s!,.?:])[\s!,.?:]*", "", question, flags=re.I)
-            if not question:
-                MODE.set("help")
-                return {"answer": "Hi! Ask me a question about your PDFs, or ask me to list a section by name.",
-                        "sources": [], "conversation_id": conversation_id or uuid4().hex}
+            question = GREETING.sub("", " ".join(question.split()))
             session = conversation_id or uuid4().hex
+            if not question:
+                INTENT.set("help")
+                MODE.set("help")
+                return {"answer": HELP,
+                        "sources": [], "conversation_id": session}
             version = self.index.version()
             question, scope = resolve(question, filters, self.index)
             index = self.index.scoped(scope)
             session_key = self.cache.key(version, session, scope, self.settings)
-            followup = re.fullmatch(r"(?i)(?:what|how) about (?:its|their) (.{1,90}?)\??", question)
-            if followup:
-                subject = self.cache.topic(session_key)
-                if not subject:
+            # Serialize topic resolution with updates for the same conversation and scope.
+            with self.cache.lanes[int(session_key[-2:], 16) % len(self.cache.lanes)]:
+                question, followup = resolve_followup(question, self.cache.topic(session_key))
+                if not question:
+                    INTENT.set("clarify")
                     MODE.set("clarify")
                     return {"answer": "Which subject do you mean?", "sources": [], "conversation_id": session}
-                question = f"What are the {followup[1]} of {subject}?"
-            key = self.cache.key(session_key, question)
-            with self.cache.lanes[key[-1] % len(self.cache.lanes)]:
+                decision = route(question)
+                INTENT.set(decision.intent)
+                if decision.intent in {"help", "clarify"}:
+                    MODE.set(decision.intent)
+                    return {"answer": decision.clarification or HELP,
+                            "sources": [], "conversation_id": session}
+                key = self.cache.key(session_key, question)
                 cached = self.cache.get(key)
                 if cached:
                     text, sources, mode = cached
                     MODE.set(mode)
                 else:
-                    text, sources = self._uncached(index, question, key)
+                    text, sources = self._uncached(index, question, key, decision)
                 if (sources and not index.still_indexed(sources)) or version != index.version():
                     MODE.set("unknown")
                     STATUS.set("invalidated")
@@ -219,26 +243,54 @@ class RagService:
                 elif not cached:
                     self.cache.put(key, text, sources, MODE.get())
                 if not followup:
-                    topic = re.fullmatch(r"(?i)(?:what (?:is|are)|define|explain) (?:the )?([^?!]{2,90})[?!.]?", question)
-                    subject = topic[1] if (topic and len(sources) == 1 and len(clauses(question)) == 1
-                                           and not re.search(r"(?i)\b(and|or)\b", topic[1])) else ""
+                    subject = grounded_subject(question, sources, decision.intent)
                     self.cache.remember(session_key, subject)
                 return {"answer": text, "sources": sources, "conversation_id": session}
 
-    def _uncached(self, index, question, key):
+    def _overview(self, index, decision, pages, tokenizer):
+        """Use scoped excerpts, keeping comparison sides independent and in order."""
+        if not decision.subjects:
+            if len({page[0]["document_id"] for page in pages}) > 1:
+                MODE.set("clarify")
+                return "Which document should I summarize? Select one or specify a topic.", []
+            return excerpt_answer(highlights(row for page in pages for row in page), "summary")
+        lines, refs = [], []
+        missing = False
+        for subject in decision.subjects:
+            topic = normalize_question(subject, pages, tokenizer)
+            target = section_query(topic)
+            result = section_answer(target, pages) if target else None
+            if not result:
+                vector = self.encoder.encode([topic])[0]
+                rows = retrieve(index, self.settings, self.reranker, topic, vector, subject)
+                limit = 2 if decision.intent == "comparison" else 4
+                result = excerpt_answer(highlights(index.expand_parents(rows), topic, limit), decision.intent)
+            text, sources = result
+            missing |= not sources
+            lines.append(f"{subject}\n{text}" if decision.intent == "comparison" else text)
+            refs.extend(s for s in sources if s not in refs)
+        if not refs:
+            MODE.set("unknown")
+            return UNKNOWN, []
+        MODE.set("partial" if missing else decision.intent)
+        return "\n\n".join(lines), refs
+
+    def _uncached(self, index, question, key, decision):
         index.check_compatible()
         pages = list(index.text_pages())
+        if not pages:
+            return UNKNOWN, []
         original = question
         from .chunking import load_tokenizer
         tokenizer, _ = load_tokenizer(self.settings.model)
+        if decision.intent in {"summary", "comparison"}:
+            return self._overview(index, decision, pages, tokenizer)
         question = normalize_question(original, pages, tokenizer)
-        target = section_query(question)
-        section = section_answer(target, pages) if target else None
-        if section:
-            if self.settings.query_mode == "always":
-                self.cache.transformation(key, lambda: plan(self.settings, original, question, pages))
-            MODE.set("section")
-            text, sources = section
-        else:
-            text, sources = self._search(index, original, question, pages, key) if pages else (UNKNOWN, [])
-        return text, sources
+        for target in section_targets(question, decision.intent):
+            section = section_answer(target, pages)
+            if section:
+                if self.settings.query_mode == "always":
+                    self.cache.transformation(key, lambda: plan(self.settings, original, question, pages))
+                MODE.set("section")
+                return section
+        return self._search(index, original, question, pages, key)

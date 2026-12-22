@@ -27,8 +27,8 @@ Upload PDFs, ask questions in plain English (typos are OK), get answers with pag
 
 ```
 UPLOAD TIME
-  PDF → extract text → chunk (200 tokens, 30 overlap, heading-aware)
-      → embed each chunk → store text + vector + metadata in SQLite
+  PDF → extract text → detect sections and recursively split into 800-token parents
+      → embed children (200 tokens, up to 30 overlap) → store text + vector + metadata in SQLite
       → build FTS5 keyword index
 
 ASK TIME
@@ -39,7 +39,8 @@ ASK TIME
          vector search (cosine similarity, cutoff 0.28)
        + keyword search (BM25 / FTS5)
        → RRF fusion of both rankings
-       → cross-encoder reranks the shortlist → top 4 passages
+       → cross-encoder reranks the shortlist → top 4 children
+       → expand unique eligible parents and retain child citations
     → ANSWER (RAG_ANSWER_STYLE=generative):
          LLM writes a concise answer using only those passages,
          cites them as [n], or says "I could not find the answer"
@@ -110,6 +111,7 @@ RAG_LLM_MODEL=C:/absolute/path/to/qwen.gguf
 | Variable | Default | Meaning |
 |---|---|---|
 | `RAG_RETRIEVAL` | `hybrid` | `hybrid` = vector + keyword; `dense` = vector only |
+| `RAG_PARENT_SIZE` | `800` | maximum tokens per parent |
 | `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `200` / `30` | chunk size in tokens / overlap |
 | `RAG_TOP_K` | `4` | passages retrieved per question |
 | `RAG_MIN_SCORE` | `0.28` | minimum cosine similarity |

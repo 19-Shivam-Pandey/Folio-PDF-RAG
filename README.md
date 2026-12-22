@@ -10,7 +10,7 @@ Use Python 3.11 in the project root. The local weights are separate from the ZIP
 
 ```powershell
 Set-Location -LiteralPath 'C:\Users\The Boys\OneDrive\Documents\Skydive\PDF-RAG'
-python -m app --db rag-token-v1.sqlite3 --port 8000
+python -m app --db rag-structure-v2.sqlite3 --port 8000
 ```
 
 Open [Folio on loopback](http://127.0.0.1:8000/), select **Load sample PDFs**, then try the combined hotel and expense question. Click a source to inspect its page. Delete travel.pdf and repeat the question. The answer should mark the first part unknown and still cite the filing deadline. Use Ctrl+C to stop. Add `--port 8001` for a different port.
@@ -31,13 +31,13 @@ The library is shared across questions. Check the document name on each citation
 
 **Local prerequisites.** The embedding model directory must include its tokenizer JSON and model limits. SQLite must support FTS5. For the semantic tests and full paraphrase handling, the cached reranker described below is also required. No runtime package or model downloads are performed.
 
-## Token chunks and existing libraries
+## Structure-aware recursive parent and child chunks
 
-The default is 200 content tokens with a target overlap of 30 (15%). The cached MiniLM tokenizer counts WordPieces. The model accepts 256 positions including two special tokens. The starting size leaves room for boundaries and stays below truncation. For each page the splitter recursively looks for a useful heading, paragraph, sentence, word and finally token boundary, in that order. Overlap can shrink to avoid a broken word or sentence. Each stored passage keeps the original PDF text slice.
+Folio splits each page at inferred headings and keeps native text and OCR groups separate. Oversized sections split recursively at paragraphs, list items, sentences, words and finally token offsets. The splitter packs these units into parents of up to 800 tokens and children of up to 200 tokens. Children can share up to 30 tokens within one parent. Short sections can form a single child. Heading detection uses extracted text and can miss layout-only cues.
 
-The server checks chunk size, overlap, retrieval depth and similarity at startup. The chunks endpoint retains `text`, `page` and `chunk_id` and adds `document_id`, `filename`, `page_number`, zero-based document-wide `chunk_index`, `token_count` and optional `section_heading`. Heading detection relies on extracted text and can miss layout-only cues.
+MiniLM and FTS5 index the children. After ranking, the service expands matching children to their parent once, provided every sibling is visible within the active filters. The answer cites the child or children containing the supporting text. The chunks endpoint exposes `parent_id`, `parent_token_count`, `start_char` and `end_char`. Character offsets are relative to the parent and the end is exclusive.
 
-**Upgrade safely.** A database containing legacy passages, a different embedding model or different chunk settings returns 409 `reindex_required` on search and insertion. Listing, preview and deletion remain available. Legacy metadata can be null. Stop the old process and preserve the database. Start a fresh library with `python -m app --db rag-token-v1.sqlite3`, upload the original PDFs again, compare document counts and check citations. Set `RAG_DB_PATH` to that file for subsequent starts or keep using the flag. Existing chunks cannot reliably reconstruct the original PDF. No old rows are automatically deleted or rewritten.
+**Existing libraries.** The default index profile is `structure-v2:800:200:30`. A different profile or model returns 409 `reindex_required` on search and insertion. Listing, preview and deletion remain available. Preserve existing databases. Start with `python -m app --db rag-structure-v2.sqlite3` and upload the originals that are missing from the new library. Use the same flag on subsequent starts or set `RAG_DB_PATH` to that file.
 
 ## Search and reranking
 
@@ -59,15 +59,31 @@ Expand **Search filters** above the input. Select a document by filename and ID,
 
 **The default cache works offline.** Repeat the exact question within a chat. A cached reply skips text loading, MiniLM, keyword search, reranking and generation. The original mode remains in `X-Answer-Mode` and a separate `X-Cache` header reports `memory-hit`, `redis-hit`, `miss`, `bypass` or `invalidated`. New chats get new IDs. API clients must return the issued ID. An absent ID creates a fresh session. Follow-ups such as "What about its disadvantages?" use one recent, unambiguous subject and search the documents again. No semantic cache is enabled.
 
-### Optional query understanding
+### Query understanding
+
+English intent routing runs automatically on both `/chat` and `/ask`. The response body stays the same. Inspect `X-Query-Intent` for the detected intent, `X-Query-Mode` for optional planning and `X-Answer-Mode` for the answer path.
+
+| Example | Behavior |
+|---|---|
+| What is cycling? Then ask "What are its benefits?" | Reuses one supported subject in the same conversation and filter scope. Asks for clarification when the subject is missing. |
+| Compare functional and non-functional requirements | Looks up both sides independently and labels missing evidence. |
+| Summarize this document | Returns up to four cited excerpts from one document. Select a file when multiple documents are in scope. |
+| How do I reset my password? | Tries matching procedure headings and then searches passages. |
+| What is the hotel limit and when are expense claims due? | Retrieves each independent question and checks for missing parts. The limit is five questions per request. |
+
+Comparisons and summaries use local excerpts or matching bullet sections, even with hosted generation enabled. A document overview samples distinct sentences across the selected text and may omit important details. The rules handle common English phrasing and two named comparison subjects. For ambiguous follow-ups, repeat the subject. Library edits, changed filters and topic expiry can make a previous subject unavailable.
+
+The [router](rag_core/query_router.py) uses the [intent classifier](rag_core/intent_classifier.py) and [decomposer](rag_core/query_decomposer.py). The [conversation manager](rag_core/conversation_manager.py) resolves references before the answer cache lookup. The [rewriter](rag_core/query_rewriter.py) preserves constraints and can expand an acronym if its long form is unambiguous in the selected documents. The [retriever](rag_core/retriever.py), [reranker](rag_core/reranker.py) and [context validator](rag_core/context_validator.py) handle passage selection and evidence checks. Run `python -m pytest -q tests/test_query_understanding.py` for focused examples.
+
+#### Optional local Qwen planning
 
 Set `RAG_QUERY_MODE` before restarting Folio.
 
 | Value | When Qwen helps plan the search |
 |---|---|
-| `off` | Deterministic parsing and spelling only. Default outside the local provider when unset. |
+| `off` | Use the built-in rules and skip Qwen planning. Default outside the local provider when unset. |
 | `weak` | Once after local retrieval and validation find insufficient evidence. Default for local Qwen. |
-| `always` | Before retrieval for each uncached question with documents in scope. |
+| `always` | Before standard retrieval on uncached questions with documents in scope. |
 
 The planner uses `RAG_LOCAL_MODEL` if set, otherwise the local provider's `RAG_LLM_MODEL`. It never uses a hosted endpoint. Use the supported checkpoint below. Missing or invalid output leaves the original search available. Exact-answer hits skip planning. Plan caching is separate, in RAM, with the same TTL, session, library and filter scope. Each query keeps its original wording during reranking. Generated text can suggest additional searches but never authorizes a claim.
 
@@ -110,7 +126,8 @@ RAG_API_KEY=
 |---|---|---|
 | RAG_DB_PATH | rag.sqlite3 | Relative to the application root or absolute. Override with `--db`. Parent directory must exist. |
 | RAG_EMBED_MODEL | sentence-transformers/all-MiniLM-L6-v2 | Cached ID or local directory. Use a fresh database and re-ingest when changing embeddings. |
-| RAG_CHUNK_SIZE | 200 | Content tokens, at most 254 for the default encoder |
+| RAG_PARENT_SIZE | 800 | Parent context budget in tokens, between the child size and 4096 |
+| RAG_CHUNK_SIZE | 200 | Embedded child tokens, at most 254 for the default encoder |
 | RAG_CHUNK_OVERLAP | 30 | Target shared tokens from zero to one less than the size |
 | RAG_RETRIEVAL | hybrid | hybrid or dense |
 | RAG_RERANK_MODEL | cross-encoder/ms-marco-MiniLM-L-6-v2 | Cached ID, local directory or off |
@@ -183,7 +200,7 @@ See the [measured comparison](docs/evaluation.md) for all four chunk configurati
 python -m evaluation.run --qwen "$HOME\Downloads\RattleGraph\local-llm\qwen.gguf" --output my-evaluation.json
 ```
 
-The evaluator reads five fictional sample PDFs and [fixed labels](evaluation/labels.json). It indexes them into temporary SQLite databases. It requires the cached reranker. See [development records](evaluation/development.json) and [the separate question set](evaluation/heldout-after.json). Add `--heldout` for the ten-question comparison. At 200/30, development accuracy was 24/24 and the new set improved from 8/10 to 9/10. The badge pickup paraphrase still receives an unknown answer. Neither set establishes production quality.
+The evaluator reads five fictional sample PDFs and [fixed labels](evaluation/labels.json). It indexes them into temporary SQLite databases and requires the cached reranker. The [development records](evaluation/development.json) and [separate question set results](evaluation/heldout-after.json) predate the parent and child index. Add `--heldout` for the ten-question comparison.
 
 ## Validation
 

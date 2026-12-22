@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from rag_core import RagError, RagService
 from rag_core.answers import MODE
 from rag_core.cache import STATUS
+from rag_core.intent_classifier import INTENT
 from rag_core.understanding import TRACE
 from .deps import get_rag
 from .schemas import ChatRequest
@@ -57,6 +58,7 @@ def chat(payload: ChatRequest, response: Response, rag: RagService = Depends(get
     result = rag.ask(payload.question, payload.conversation_id,
                      payload.filters.model_dump(exclude_none=True) if payload.filters else None)
     response.headers["X-Cache"] = STATUS.get()
+    response.headers["X-Query-Intent"] = INTENT.get()
     response.headers["X-Query-Mode"] = TRACE.get()
     response.headers["X-Answer-Mode"] = MODE.get()
     if result["sources"] and rag.index.uses_ocr(result["sources"]):

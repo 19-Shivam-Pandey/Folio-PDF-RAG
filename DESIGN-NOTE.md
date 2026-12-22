@@ -1,7 +1,7 @@
 # Design Note
 
 ## Chunking
-Text is split with the embedding model's own tokenizer (offsets tracked) into **200 content tokens with 30 overlap**, capped at 254 tokens to fit MiniLM's window. Boundary priority is heading > paragraph > sentence > word, so chunks break at natural seams; a short remainder is pulled back to at least half the chunk size to avoid orphan slivers. Numbers, dates, and currency are never split mid-value, and each chunk stores its section heading for context. The profile is fingerprinted (`token-v1:200:30`); changing size or overlap forces re-ingestion, preventing mixed embeddings from two chunking schemes.
+Folio recognizes headings per page and recursively splits oversized sections by paragraph, list item, sentence, word and token boundaries. The default profile `structure-v2:800:200:30` stores parents of up to 800 tokens, embeds children of up to 200 tokens and targets a 30-token child overlap. Only visible parents expand after ranking. Character offsets map each cited sentence back to the supporting children. Changing a budget requires a fresh index.
 
 ## Embedding / model choices
 - **Embeddings:** `sentence-transformers/all-MiniLM-L6-v2` — 384-dim, local, fast on CPU, strong on English policy/FAQ phrasing. Trade-offs: English-centric, 256-token window (hence chunk cap); BGE-M3 was considered for multilingual but not evaluated.
@@ -18,4 +18,4 @@ Every claim must come from retrieved text. Extractive mode only emits sentences 
 English-only heuristics; the single-sentence gate in extractive mode can abstain when an answer spans sentences; 200-token chunks can split long facts (mitigated by overlap and neighbor options); no table/layout structure survives extraction; BM25 OR-matching admits weak candidates (the reranker compensates but adds latency); hosted answers depend on provider availability and add cost/latency; OCR is Windows-only and heuristic; there is no authentication (loopback-only by design).
 
 ## What I would improve next
-Parent–child / late chunking for long answers, multilingual embeddings (BGE-M3), planner-driven query expansion for hosted mode, calibrated abstention thresholds instead of fixed cutoffs, NLI-based citation verification (does the cited sentence actually entail the claim?), a faithfulness/precision evaluation harness for generative answers, streaming responses, and Redis-backed shared caching with multi-user scopes and auth.
+Evaluate layout-aware table extraction, multilingual embeddings and answer faithfulness on longer documents.

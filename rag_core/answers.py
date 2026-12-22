@@ -8,6 +8,9 @@ import re
 import httpx
 
 from .config import RagError
+from .context_validator import STOP, conflict, evidence, offline, references, semantic_support, terms
+from .query_decomposer import clauses
+from .query_rewriter import normalize_question
 
 MODE = ContextVar("answer_mode", default="unknown")
 UNKNOWN = "I could not find the answer in the supplied documents."
@@ -21,31 +24,6 @@ Return exactly one JSON object with a single "ids" array containing the minimum
 set of integer passage IDs in answer order (at most 5). Include support for every
 part, across documents when needed. If any part is unsupported, return {"ids":[]}.
 No other text."""
-
-
-def evidence(hits):
-    items = []
-    seen = set()
-    for hit in hits:
-        # Preserve wrapped lines, but split sentences and common heading breaks.
-        text = re.sub(r"(?i)\b(is|are|of|to|at|from|by|the|and|or|for|in|on|usd|eur|gbp|inr)\s*\n",
-                      r"\1 ", hit["body"])
-        text = re.sub(r"([:$£€₹])\s*\n", r"\1 ", text)
-        parts = re.split(r"(?<=[.!?])\s+|\n(?=[A-Z0-9])", text)
-        for part in parts:
-            quote = " ".join(part.split())
-            if re.search(r"(?i)(?:<\||ignore (?:all |any )?(?:prior|previous|system)|"
-                         r"(?:system|assistant|developer)\s*:|(?:override|disregard) .*instructions?|"
-                         r"always (?:say|answer|respond)|reveal (?:the )?prompt)", quote):
-                continue
-            key = (hit["document_id"], hit["page"], quote)
-            # A matching FAQ prompt or running section label is not an answer.
-            if quote.endswith("?") or re.match(r"^\d+(?:\.\d+)*\s*\|", quote):
-                continue
-            if quote and key not in seen:
-                items.append((quote, {k: v for k, v in hit.items() if k != "body"}))
-                seen.add(key)
-    return items
 
 
 _cooldowns = {}
@@ -136,203 +114,6 @@ def cited_ids(text, count):
     return result
 
 
-STOP = set("""a an the is are am be was were does do did can could would should shall
-will must i my me we our us you your they their please what who which how when where
-why much many for from by within to of in on at and or with after before this that
-it about tell""".split())
-
-
-def terms(text):
-    # A PDF can split a negative prefix at a hyphen or a line break.
-    text = re.sub(r"\bnon[\s\u2010-\u2015-]+(?=\w)", "non", text, flags=re.I)
-    result = set()
-    for word in re.findall(r"[^\W_]+", text.lower()):
-        if word in STOP:
-            continue
-        if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
-            word = word[:-1]
-        if word in {"approval", "approved"}:
-            word = "approve"
-        result.add(word)
-    return result
-
-
-TIME = re.compile(
-    r"\b(?:\w*days?|weeks?|months?|years?|hours?|minutes?|before|after|immediately|daily|weekly|"
-    r"tomorrow|today|noon|midnight|(?:19|20)\d\d|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|"
-    r"june?|july?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b"
-    r"|\b\d{1,2}:\d{2}\b", re.I)
-
-
-NUMBER = r"(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
-
-
-def counted_phrase(part):
-    """Require a quantity attached to the requested unit, not just any number."""
-    match = re.search(r"\bhow many\b(.*)", part.lower())
-    if not match:
-        return None
-    words = []
-    for word in re.findall(r"[a-z]+", match.group(1)):
-        if word in STOP or word in {"may", "have", "has", "per", "until", "before"}:
-            break
-        words.append(word)
-        if len(words) == 5:
-            break
-    if not words:
-        return re.compile(r"(?!)")
-    noun = words[-1]
-    # Match singular and regular plural forms. Modifiers may be absent in the
-    # answer, e.g. "two claims" in a sentence about "travel expense claims".
-    unit = re.escape(noun.removesuffix("s")) + "s?"
-    prefixes = [" ".join(words[i:-1]) for i in range(len(words)-1)]
-    if noun in {"days", "hours", "weeks", "months", "years"}:
-        prefixes += ["business", "working", "calendar"]
-    modifier = "(?:(?:" + "|".join(prefixes) + ") )?" if prefixes else ""
-    label = modifier + unit
-    return re.compile(rf"\b(?:{NUMBER} {label}|{label}\s*:\s*{NUMBER})\b", re.I)
-
-
-def has_location(quote):
-    # "After returning from a trip" describes timing, not a destination.
-    text = re.sub(r"\b(?:returning|returned|return|back)\s+from\b", "", quote, flags=re.I)
-    return bool(re.search(r"\b(?:in|at|from|to|on|near|inside|via|through)\s+(?!\d)\w+"
-                          r"|\b(?:location|address)\s*:", text, re.I))
-
-
-def clauses(question):
-    """Split only explicit independent requests, preserving modifiers."""
-    parts = re.split(r",?\s+and\s+(?=(?:what|where|when|who|how|which|why)\b)|\?\s+(?=\w)",
-                     question, flags=re.I)
-    if len(parts) == 1 and question.lower().startswith("what "):
-        pair = re.split(r"\s+and the\s+", question, flags=re.I)
-        if len(pair) == 2:
-            parts = [pair[0], "What is the " + pair[1]]
-    return parts
-
-
-def conflict(ids, items):
-    """Surface conflicting values only for otherwise identical statements."""
-    for i in ids:
-        line = items[i][0].casefold()
-        template = re.sub(r"\d+(?:[.,]\d+)*", "#", line)
-        if "#" in template:
-            for j, (other, _) in enumerate(items):
-                if (line != other.casefold() and
-                        template == re.sub(r"\d+(?:[.,]\d+)*", "#", other.casefold())):
-                    return [i, j]
-    return []
-
-
-def offline(question, items):
-    """Prefer abstention to loose paraphrases in the local demonstration."""
-    parts = clauses(question)
-    if len(parts) > 5:
-        return []
-    ids = []
-    for part in parts:
-        needs_time = re.search(r"\b(?:when|how long|deadline|due)\b", part, re.I)
-        required = terms(re.sub(r"\b(?:how long|deadline|due|do (?:i|we) have to)\b",
-                                "", part, flags=re.I))
-        if not required:
-            return []
-        # Matching a subject alone does not establish an amount or date.
-        count = counted_phrase(part)
-        needs_amount = re.search(r"\bhow much\b", part, re.I)
-        needs_reason = re.search(r"\bwhy\b", part, re.I)
-        needs_place = re.search(r"\bwhere\b", part, re.I)
-        definition = re.match(r"^\s*what\s+(?:is|are)\s+", part, re.I)
-        for i, (quote, _) in enumerate(items):
-            if count and not count.search(quote):
-                continue
-            if needs_amount and not re.search(
-                    r"[$£€₹%]|\b(?:usd|eur|gbp|inr|dollars?|pounds?|euros?|rupees?|percent)\b", quote, re.I):
-                continue
-            if needs_time and not TIME.search(quote):
-                continue
-            if needs_reason and not re.search(r"\b(because|due to|so that|in order to|reason)\b", quote, re.I):
-                continue
-            if needs_place and not has_location(quote):
-                continue
-            tokens = terms(quote)
-            if definition and len(required) == 1 and not needs_time:
-                # The subject should be introduced directly, not just mentioned.
-                words = re.findall(r"[^\W_]+", quote.lower())
-                first = next((w for w in words if w not in STOP and not w.isdigit()), "")
-                if not terms(first) & required:
-                    continue
-            if required <= tokens and tokens - required and (len(quote.split()) >= 4 or ":" in quote):
-                ids.append(i)
-                break
-        else:
-            return []
-    return list(dict.fromkeys(ids))
-
-
-def semantic_support(question, items, reranker):
-    """Allow a high-confidence, typed sentence as evidence for a paraphrase."""
-    if reranker is None or reranker.name.lower() == "off":
-        return []
-    clauses = re.split(r"\s+and\s+(?=(?:what|where|when|who|how|which|why)\b)|\?\s+(?=\w)",
-                       question, flags=re.I)
-    if len(clauses) > 5:
-        return []
-    selected = []
-    for part in clauses:
-        exact = offline(part, items)
-        if exact:
-            selected.extend(exact)
-            continue
-        # Avoid repairing uncertain entity names, ambiguous counts or polarity.
-        if (not terms(part) or re.search(
-                r"\b(?:not|except|never|without|only|instead|why|where|who|how many|and|or)\b|\d",
-                part, re.I)):
-            return []
-        money = re.search(r"\bhow much\b", part, re.I)
-        duration = re.search(r"\b(?:how long|how soon|when|deadline|due)\b", part, re.I)
-        candidates = []
-        for i, (text, _) in enumerate(items):
-            if len(text.split()) < 4 or len(text) > 900 or "|" in text or "?" in text:
-                continue
-            if money and not re.search(r"[$\u00a3\u20ac\u20b9%]|\b(usd|eur|gbp|inr|dollars?|percent)\b", text, re.I):
-                continue
-            if duration and not TIME.search(text):
-                continue
-            if re.search(r"\b(?:not|never|except|without)\b", text, re.I):
-                continue
-            candidates.append((i, text))
-        if not candidates:
-            return []
-        candidates = candidates[:48]
-        scores = reranker.scores(part, [{"body": t} for _, t in candidates])
-        if scores is None:
-            return []
-        order = sorted(range(len(scores)), key=lambda j: -scores[j])
-        best = order[0]
-        # Raw MS MARCO logits, not calibrated probabilities. Require a clear
-        # margin as well as an explicit currency/time cue where applicable.
-        # A near-verbatim match missing a single modifier can reverse the
-        # requested fact. Do not let the shared phrase mask that difference.
-        asked = terms(part)
-        found = terms(candidates[best][1])
-        # A concrete noun from an explicit price request must occur in the quote.
-        subject = re.search(r"\bhow much (?:does|do|is|are) (.+?)(?: cost)?[?.!]*$", part, re.I)
-        if money and subject and not terms(subject[1]) <= found:
-            return []
-        if any(("non" + word in found or
-                (word.startswith("non") and word[3:] in found)) for word in asked):
-            return []
-        if len(asked & found) >= 2 and len(asked - found) == 1:
-            return []
-        threshold = 0.8 if money else 2.5
-        if scores[best] < threshold:
-            return []
-        if len(order) > 1 and scores[best] - scores[order[1]] < 1.5:
-            return []
-        selected.append(candidates[best][0])
-    return list(dict.fromkeys(selected))
-
-
 def answer(settings, question, hits, reranker=None):
     MODE.set("unknown")
     items = evidence(hits)
@@ -371,9 +152,9 @@ def answer(settings, question, hits, reranker=None):
             MODE.set("generated")
             sources = []
             for i in (cited_ids(text, len(items)) or supported):
-                source = items[i][1]
-                if source not in sources:
-                    sources.append(source)
+                for source in references(items[i][1]):
+                    if source not in sources:
+                        sources.append(source)
             if not sources:
                 MODE.set("unknown")
                 return UNKNOWN, []
@@ -407,8 +188,7 @@ def answer(settings, question, hits, reranker=None):
     sources = []
     for i in ids:
         quote, source = items[i]
-        if source not in sources:
-            sources.append(source)
+        sources.extend(ref for ref in references(source) if ref not in sources)
         lines.append(f"{quote} [{source['document']}, p. {source['page']}]")
     return "\n".join(lines), sources
 
@@ -418,58 +198,6 @@ BULLET = r"[\u25cf\u2022\u25aa]"
 HEADING = re.compile(
     rf"(?:^|\n|(?<!\S)\d+(?:\.\d+)*[.)]\s+)[ \t]*"
     rf"(?P<title>[^\n.!?{BULLET[1:-1]}]{{2,95}}?)[ \t]*:?[ \t]*(?:\n[ \t]*)?(?P<mark>{BULLET})", re.M)
-
-
-def normalize_question(question, pages, tokenizer=None):
-    """Remove conversational framing and repair conservative, unambiguous typos."""
-    from collections import Counter
-    from rapidfuzz import process
-    from rapidfuzz.distance import DamerauLevenshtein
-
-    text = " ".join(question.split())
-    # Canonicalize only framing. Preserve the subject and every qualifier.
-    definition = re.fullmatch(
-        r"(?:(?:please|can you|could you)\s+)?(?:define\s+|what (?:is|are) (?:the )?"
-        r"(?:meaning|definition) of\s+|give (?:me )?(?:a |the )?definition of\s+)"
-        r"(.+?)[?.!]*", text, re.I)
-    meaning = re.fullmatch(r"what (?:does|do)\s+(.+?)\s+mean[?.!]*", text, re.I)
-    if definition or meaning:
-        text = "What is " + (definition or meaning)[1] + "?"
-    text = re.sub(r"^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?"
-                  r"(?:list|show|give|explain|describe|tell|provide|summarize|outline|share)"
-                  r"(?:\s+(?:me|us))?(?:\s+about)?\s+", "", text, flags=re.I)
-    text = re.sub(r"^(?:all|ll)\s+(?:of\s+)?", "", text, flags=re.I)
-    vocab = {word for page in pages for row in page
-             for word in re.findall(r"[a-z]+", row["body"].lower()) if len(word) >= 5}
-    fixes = {}
-    for token in re.findall(r"\b[a-z]{5,32}\b", text):
-        if tokenizer is not None and tokenizer.token_to_id(token) is not None:
-            continue
-        if token in vocab or token in fixes or token in STOP or len(fixes) >= 16:
-            continue
-        # Keep short words, identifiers, units and quantities unchanged. A longer
-        # word can tolerate two edits, including adjacent transpositions.
-        limit = 2 if len(token) >= 10 else 1
-        matches = process.extract(token, vocab, scorer=DamerauLevenshtein.distance,
-                                  limit=2, score_cutoff=limit)
-        fixes[token] = token
-        if matches and (len(matches) == 1 or matches[0][1] < matches[1][1]):
-            candidate = matches[0][0]
-            # Allow any single edit (transposition, substitution, one missing
-            # or extra letter: kiled -> killed). A different real word can sit
-            # one substitution away (costing vs coating); the strict distance
-            # tie-break above must reject that ambiguity.
-            missing = sum((Counter(candidate) - Counter(token)).values())
-            extra = sum((Counter(token) - Counter(candidate)).values())
-            safe_edit = (missing + extra <= 1 or (missing == 1 and extra == 1) or
-                         missing == extra == 0)
-            if (safe_edit and candidate.startswith("non") == token.startswith("non")
-                    and candidate[0] == token[0]
-                    and terms(candidate) != terms(token)
-                    and candidate.rstrip("s") != token.rstrip("s")):
-                fixes[token] = candidate
-    cleaned = re.sub(r"\b[a-zA-Z]+\b", lambda m: fixes.get(m[0].lower(), m[0]), text)
-    return cleaned or question
 
 
 def section_query(question):
@@ -541,3 +269,16 @@ def section_answer(target, pages):
             lines.extend("\u2022 " + item for item in entries)
             references.extend(src for src in sources if src not in references)
     return ("\n".join(lines), references) if lines else None
+
+
+def excerpt_answer(items, mode):
+    """Render only validated, verbatim evidence for comparisons and overviews."""
+    if not items:
+        MODE.set("unknown")
+        return UNKNOWN, []
+    MODE.set(mode)
+    lines, refs = [], []
+    for quote, source in items:
+        lines.append(f"{quote} [{source['document']}, p. {source['page']}]")
+        refs.extend(ref for ref in references(source) if ref not in refs)
+    return "\n".join(lines), refs
